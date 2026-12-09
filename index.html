@@ -156,32 +156,48 @@ const ITEMS=[
 const TRIPS=[{n:'Week-end à Monaco',p:25e3,b:3},{n:'Trois semaines aux Maldives',p:6e4,b:5},{n:'Tour du monde en première',p:18e4,b:9}];
 const CLS=[['cash','Comptes à vue','#3f8f6f'],['sav','Épargne et termes','#7fb99f'],['pf','Titres','#c9962a'],['prop','Immobilier','#2f6f8f'],['part','Entreprises','#8f5f9f'],['item','Biens de valeur','#a8726a']];
 
+const FOREIGN=[['Nice','FR',2.2],['Cannes','FR',3],['Paris','FR',3.2],['Lac de Côme','IT',2.4],['Milan','IT',2],['Marbella','ES',2],['Lisbonne','PT',1.6],['Dubaï','AE',2.2]];
+const FEES={FR:.075,IT:.09,ES:.10,PT:.075,AE:.04};Object.assign(REG,{FR:'France',IT:'Italie',ES:'Espagne',PT:'Portugal',AE:'Émirats arabes unis'});
+const STAFF=[
+ {id:'ges',n:'Gestionnaire de fortune',c:18e4,d:'Place chaque semaine sur l\'épargne tout ce qui dépasse votre réserve de trésorerie, et le reprend quand un achat le demande. Retire vos avoirs d\'une banque dès les premières rumeurs.'},
+ {id:'fis',n:'Fiscaliste',c:15e4,d:'Optimise les déductions de vos sociétés : impôt des sociétés réduit de 15 %. Les contrôles fiscaux se passent sans frais.'},
+ {id:'avo',n:'Avocate d\'affaires',c:12e4,d:'Frais de reprise d\'entreprise ramenés de 2 % à 1 %. Gagne les procès abusifs sans honoraires supplémentaires.'},
+ {id:'reg',n:'Régisseur immobilier',c:9e4,d:'Deux fois moins de départs de locataires, relocation deux fois plus rapide, chantiers 15 % plus courts et sans retard.'},
+ {id:'sec',n:'Secrétaire particulier',c:6e4,d:'Filtre courrier et appels : moins de sollicitations, et votre discrétion remonte chaque semaine.'}];
+const DIRS=[{n:'Gérant en place',c:0,r:1,b:0,d:'Aucun coût supplémentaire.'},{n:'Directeur expérimenté',c:12e4,r:.6,b:.005,d:'Risque de faillite réduit de 40 %, rendement +0,5 point.'},{n:'Dirigeant de haut vol',c:3e5,r:.4,b:.02,d:'Risque réduit de 60 %, rendement +2 points.'}];
+const PROGS=[{n:'Immeuble de 8 appartements',u:8,up:3e5},{n:'Résidence de 20 appartements',u:20,up:32e4},{n:'Lotissement de 6 maisons',u:6,up:42e4},{n:'Tour de 60 appartements',u:60,up:38e4},{n:'Résidence de 12 appartements',u:12,up:31e4}];
+
 /* ---------- État ---------- */
 let S=null,queue=[];
-const newY=()=>({savInt:0,int:0,div:0,gains:0,rent:0,inc:0,exp:0,rdt:0,pm:0});
-function mkEnt(id,type,name,owner,cash){return{id,type,name,owner,cash,sav:{},savAcc:0,terms:[],pf:{},props:[],parts:[],capital:type==='pp'?0:cash,reserves:0,loss:0,y:newY()}}
+const newY=()=>({savInt:0,int:0,div:0,gains:0,rent:0,inc:0,exp:0,rdt:0,pm:0,nd:0});
+function mkEnt(id,type,name,owner,cash){return{id,type,name,owner,cash,sav:{},savAcc:0,terms:[],pf:{},props:[],parts:[],projs:[],accounts:[],capital:type==='pp'?0:cash,reserves:0,loss:0,y:newY()}}
 function newGame(){
  S={v:1,w:0,rate:2,regime:'normal',immo:1,immoW:0,cur:'me',view:'dash',tab:{},seq:1,ents:[],px:{},hist:{},listings:[],market:[],nw:[],log:[],news:[],pend:[],
-  life:{lvl:1,bon:65,ent:60,dis:85,items:[]},hes:{stress:0,dead:false},closings:[],goals:{},flags:{},evt:null,over:false};
+  life:{lvl:1,bon:65,ent:60,dis:85,items:[]},hes:{stress:0,dead:false},closings:[],goals:{},flags:{},evt:null,over:false,staff:{},sweep:5e6,lands:[]};
  S.ents.push(mkEnt('me','pp','Moi',null,14e7));
  ASSETS.forEach(a=>{S.px[a.id]=a.p0;S.hist[a.id]=[a.p0]});
  S.market=PARTS.map((p,i)=>({...p,id:'p'+i}));
- for(let i=0;i<12;i++)S.listings.push(genListing());
+ for(let i=0;i<12;i++)S.listings.push(genListing());migrate();
  S.nw.push(14e7);log('me','Gain de la loterie versé sur votre compte à vue',14e7);
  news('Un Belge remporte 140 millions d\'euros. Le gagnant souhaite rester anonyme.');
 }
+function migrate(){S.staff=S.staff||{};if(S.sweep==null)S.sweep=5e6;S.lands=S.lands||[];for(const e of S.ents){e.projs=e.projs||[];e.accounts=e.accounts||[];if(e.y.nd==null)e.y.nd=0}
+ while(S.lands.length<5)S.lands.push(genLand());while(S.listings.filter(l=>l.abroad).length<6)S.listings.push(genListing(false,true))}
 function save(){try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}}
-function load(){try{const s=JSON.parse(localStorage.getItem(K));if(s&&s.v===1){S=s;return true}}catch(e){}return false}
+function load(){try{const s=JSON.parse(localStorage.getItem(K));if(s&&s.v===1){S=s;migrate();return true}}catch(e){}return false}
 const E=id=>S.ents.find(e=>e.id===id),cur=()=>E(S.cur)||E('me'),subs=id=>S.ents.filter(e=>e.owner===id);
 const dateOf=w=>new Date(2027,0,4+7*w),yearOf=w=>2027+Math.floor(w/52);
 const dstr=w=>dateOf(w).toLocaleDateString('fr-BE',{day:'numeric',month:'long',year:'numeric'});
 function log(eid,t,a){S.log.unshift({w:S.w,e:eid,t,a});if(S.log.length>400)S.log.length=400}
+const TAX='Impôts et précomptes',mkey=w=>{const d=dateOf(w);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
+function flow(e,cat,a){if(!a||!e)return;const k=mkey(S.w);e.mh=e.mh||[];if(!e.mh[0]||e.mh[0].k!==k){e.mh.unshift({k,f:{}});if(e.mh.length>36)e.mh.length=36}e.mh[0].f[cat]=(e.mh[0].f[cat]||0)+a}
 function news(t){S.news.unshift({w:S.w,t});if(S.news.length>40)S.news.length=40}
 const pfVal=e=>Object.entries(e.pf).reduce((s,[id,h])=>s+h.q*S.px[id],0);
 const savVal=e=>Object.values(e.sav).reduce((s,x)=>s+x,0)+e.terms.reduce((s,t)=>s+t.amt,0);
 const propVal=e=>e.props.reduce((s,p)=>s+p.val,0),partVal=e=>e.parts.reduce((s,p)=>s+p.val,0);
 const itemsVal=()=>S.life.items.reduce((s,i)=>s+i.val,0);
-const ownVal=e=>e.cash+savVal(e)+pfVal(e)+propVal(e)+partVal(e);
+const curUnit=p=>p.up*S.immo/p.idx,projVal=e=>e.projs.reduce((s,p)=>s+(p.st==='fini'||p.st==='vente'?(p.units-p.sold)*curUnit(p)*.95:p.cost),0);
+const ownVal=e=>e.cash+savVal(e)+pfVal(e)+propVal(e)+partVal(e)+projVal(e);
 const entVal=e=>ownVal(e)+subs(e.id).reduce((s,x)=>s+entVal(x),0)+(e.id==='me'?itemsVal():0);
 const netWorth=()=>entVal(E('me'));
 const tot=f=>S.ents.reduce((s,e)=>s+f(e),0);
@@ -189,36 +205,40 @@ const savRate=b=>Math.max(.05,S.rate*.4+.2+BANKS.find(x=>x.id===b).k);
 const termRate=(b,y)=>Math.max(.2,S.rate+{1:.1,3:.4,5:.7}[y]+BANKS.find(x=>x.id===b).k);
 const typeName=e=>({pp:'Personne physique',holding:'Holding',immo:'Société immobilière'}[e.type]);
 function estIncome(){let s=0;for(const e of S.ents){for(const[b,a]of Object.entries(e.sav))s+=a*savRate(b)/100;for(const t of e.terms)s+=t.amt*t.rate/100;
- for(const[id,h]of Object.entries(e.pf))s+=h.q*S.px[id]*yld(AS[id]);for(const p of e.props)if(!p.home&&!p.reno)s+=p.rentM*12-p.val*.012;for(const p of e.parts)s+=p.val*p.pr}return s}
-const lifeCost=()=>LVL[S.life.lvl].c*52+S.life.items.reduce((s,i)=>s+i.val*(i.up||0),0);
+ for(const[id,h]of Object.entries(e.pf))s+=h.q*S.px[id]*yld(AS[id]);for(const p of e.props)if(!p.home&&!p.reno)s+=p.rentM*12-p.val*.012;for(const p of e.parts)s+=p.val*(p.pr+(p.boost||0)+DIRS[p.dir||0].b)-DIRS[p.dir||0].c}return s}
+const staffCost=()=>STAFF.reduce((s,x)=>s+(S.staff[x.id]?x.c:0),0);
+const lifeCost=()=>LVL[S.life.lvl].c*52+S.life.items.reduce((s,i)=>s+i.val*(i.up||0),0)+staffCost();
 
 /* ---------- Immobilier ---------- */
-function genListing(off){
- const pool=[];PT.forEach(t=>{for(let i=0;i<t.w;i++)pool.push(t)});const t=pick(pool),c=pick(CITIES);
+function genListing(off,abroad){
+ const pool=[];PT.forEach(t=>{if(abroad&&/Château|Galerie|Maison/.test(t.t))return;for(let i=0;i<t.w;i++)pool.push(t)});const t=pick(pool),c=pick(abroad?FOREIGN:CITIES);
  const full=Math.round(rnd(t.lo,t.hi)*c[2]*S.immo/1e3)*1e3,needs=Math.random()<.3&&t.t!=='Galerie commerciale';
  const fullRent=Math.round(full*t.y/12*rnd(.9,1.1)/10)*10;
- const L={id:'L'+(S.seq++),t:t.t,city:c[0],reg:c[1],com:!!t.com,homeOk:!!t.home,full,fullRent,needs,
+ const L={id:'L'+(S.seq++),t:t.t,city:c[0],reg:c[1],com:!!t.com,homeOk:!!t.home&&!abroad,abroad:!!abroad,full,fullRent,needs,
   val:needs?Math.round(full*.75):full,rentM:needs?Math.round(fullRent*.55):fullRent,
   price:Math.round((needs?full*.72:full*rnd(.95,1.08))*(off?.8:1)/1e3)*1e3,off:!!off,nego:false};
  if(needs)L.reno={cost:Math.round(full*.2/1e3)*1e3,weeks:8+Math.floor(Math.random()*20)};return L}
+function genLand(){const g=pick(PROGS),c=pick(CITIES),up=Math.round(g.up*c[2]*S.immo/1e3)*1e3,tot=up*g.u;
+ return{id:'T'+(S.seq++),n:g.n,city:c[0],reg:c[1],units:g.u,up,price:Math.round(tot*.15/1e3)*1e3,build:Math.round(tot*.55/1e3)*1e3,weeks:Math.min(100,36+g.u)}}
 function propFees(e,L,home){let d,lbl;
+ if(FEES[L.reg]){const d=Math.round(L.price*FEES[L.reg]),not=Math.round(L.price*.01+4000);return{d,lbl:'· frais d\'acquisition locaux ('+REG[L.reg]+')',not,tot:L.price+d+not}}
  if(home&&e.type==='pp'&&!e.props.length){if(L.reg==='W'){d=L.price*.03;lbl='3 % (habitation propre et unique)'}else if(L.reg==='F'){d=L.price*.02;lbl='2 % (habitation propre et unique)'}else{d=Math.max(0,L.price-2e5)*.125;lbl='12,5 % après abattement de 200 000 €'}}
  else{const r=L.reg==='F'?.12:.125;d=L.price*r;lbl=(r*100).toLocaleString('fr-BE')+' % (taux ordinaire '+REG[L.reg]+')'}
  const not=Math.round(L.price*.01+2500);return{d:Math.round(d),lbl,not,tot:L.price+Math.round(d)+not}}
 function buyProp(L,home){const e=cur(),f=propFees(e,L,home);if(e.cash<f.tot)return toast('Trésorerie insuffisante sur le compte à vue de '+e.name+'.');
- e.cash-=f.tot;e.props.push({id:L.id,t:L.t,city:L.city,reg:L.reg,com:L.com,cost:f.tot,val:L.val,rentM:home?0:L.rentM,fullRent:L.fullRent,needs:L.needs,renoCost:L.reno?L.reno.cost:0,renoW:L.reno?L.reno.weeks:0,reno:null,occ:true,vac:0,home:!!home,w:S.w,dep:0});
+ e.cash-=f.tot;e.props.push({id:L.id,t:L.t,city:L.city,reg:L.reg,com:L.com,cost:f.tot,val:L.val,rentM:home?0:L.rentM,fullRent:L.fullRent,needs:L.needs,renoCost:L.reno?L.reno.cost:0,renoW:L.reno?L.reno.weeks:0,reno:null,occ:true,vac:0,home:!!home,abroad:!!FEES[L.reg],w:S.w,dep:0});if(FEES[L.reg])S.flags.etr=1;
  S.listings=S.listings.filter(x=>x.id!==L.id);log(e.id,`Achat : ${L.t} à ${L.city}${home?' (résidence principale)':''}`,-f.tot);if(home)S.life.bon=clamp(S.life.bon+6,0,100);done()}
 function sellProp(e,p){const ag=p.val*.03;let tax=0,lbl='';
  if(e.type==='pp'){if(S.w-p.w<260&&!p.home){tax=Math.max(0,p.val-p.cost)*.165;lbl='Plus-value taxée à 16,5 % (revente dans les 5 ans)'}else lbl=p.home?'Résidence principale : plus-value exonérée':'Détention de plus de 5 ans : plus-value exonérée'}
  else lbl='Plus-value comptable ajoutée au bénéfice (ISoc 25 % à la clôture)';
  return{ag,tax,lbl,net:p.val-ag-tax}}
-function doSellProp(e,p){const f=sellProp(e,p);e.cash+=f.net;if(e.type!=='pp'){const g=p.val-f.ag-(p.cost-p.dep);if(g>=0)e.y.inc+=g;else e.y.exp-=g}
+function doSellProp(e,p){const f=sellProp(e,p);e.cash+=f.net;flow(e,'Plus-values immobilières',f.net+f.tax-(p.cost-(e.type==='pp'?0:p.dep)));flow(e,TAX,-f.tax);if(e.type!=='pp'){const g=p.val-f.ag-(p.cost-p.dep);if(g>=0)e.y.inc+=g;else e.y.exp-=g}
  e.props=e.props.filter(x=>x!==p);log(e.id,`Vente : ${p.t} à ${p.city}`,f.net);done()}
 
 /* ---------- Bourse ---------- */
 function buyAsset(e,a,amt){const fee=amt*(a.tob+(a.fee||0)),inv=amt-fee;e.cash-=amt;const h=e.pf[a.id]||(e.pf[a.id]={q:0,cost:0});h.q+=inv/S.px[a.id];h.cost+=amt;log(e.id,'Achat '+a.n,-amt)}
 function sellAsset(e,a,amt){const h=e.pf[a.id],v=h.q*S.px[a.id],f=Math.min(1,amt/v),fee=amt*a.tob,cost=h.cost*f,gain=amt-fee-cost;
- h.q*=1-f;h.cost-=cost;if(f>.9999)delete e.pf[a.id];e.cash+=amt-fee;
+ flow(e,'Plus-values sur titres',gain);h.q*=1-f;h.cost-=cost;if(f>.9999)delete e.pf[a.id];e.cash+=amt-fee;
  if(e.type==='pp')e.y.gains+=gain;else if(gain>=0)e.y.inc+=gain;else e.y.exp-=gain;log(e.id,'Vente '+a.n,amt-fee);return gain}
 
 /* ---------- Semaine ---------- */
@@ -234,61 +254,83 @@ function macro(){let dr=0;
  S.immoW=.028/52-dr/100*1.5+.0015*gauss()+shock*.08;S.immo*=1+S.immoW}
 function entWeek(e,newMonth,q){const pp=e.type==='pp';
  for(const[b,a]of Object.entries(e.sav))e.savAcc+=a*savRate(b)/100/52;
- if(q&&e.savAcc>.5){const gross=e.savAcc;let net=gross;if(pp){const ex=Math.max(0,1020-e.y.savInt),pm=Math.max(0,gross-ex)*.15;net-=pm;e.y.pm+=pm}else e.y.inc+=gross;e.y.savInt+=gross;e.cash+=net;e.savAcc=0;log(e.id,'Intérêts trimestriels des comptes d\'épargne',net)}
- e.terms=e.terms.filter(t=>{if(S.w<t.end)return true;const gross=t.amt*t.rate/100*t.yrs;let net=gross;if(pp){net=gross*.7;e.y.pm+=gross*.3;e.y.int+=gross}else e.y.inc+=gross;e.cash+=t.amt+net;log(e.id,`Compte à terme ${t.yrs} an${t.yrs>1?'s':''} arrivé à échéance (capital + intérêts)`,t.amt+net);return false});
- if(q){let d=0;for(const[id,h]of Object.entries(e.pf))d+=h.q*S.px[id]*yld(AS[id])/4;if(d>1){if(pp){e.cash+=d*.7;e.y.pm+=d*.3;e.y.div+=d}else{e.cash+=d;e.y.inc+=d}log(e.id,'Dividendes et coupons du trimestre'+(pp?' (nets de précompte 30 %)':''),pp?d*.7:d)}}
+ if(q&&e.savAcc>.5){const gross=e.savAcc;let net=gross;if(pp){const ex=Math.max(0,1020-e.y.savInt),pm=Math.max(0,gross-ex)*.15;net-=pm;e.y.pm+=pm;flow(e,TAX,-pm)}else e.y.inc+=gross;flow(e,'Intérêts',gross);e.y.savInt+=gross;e.cash+=net;e.savAcc=0;log(e.id,'Intérêts trimestriels des comptes d\'épargne',net)}
+ e.terms=e.terms.filter(t=>{if(S.w<t.end)return true;const gross=t.amt*t.rate/100*t.yrs;let net=gross;flow(e,'Intérêts',gross);if(pp){net=gross*.7;e.y.pm+=gross*.3;e.y.int+=gross;flow(e,TAX,-gross*.3)}else e.y.inc+=gross;e.cash+=t.amt+net;log(e.id,`Compte à terme ${t.yrs} an${t.yrs>1?'s':''} arrivé à échéance (capital + intérêts)`,t.amt+net);return false});
+ if(q){let d=0;for(const[id,h]of Object.entries(e.pf))d+=h.q*S.px[id]*yld(AS[id])/4;if(d>1){flow(e,'Dividendes et coupons',d);if(pp)flow(e,TAX,-d*.3);if(pp){e.cash+=d*.7;e.y.pm+=d*.3;e.y.div+=d}else{e.cash+=d;e.y.inc+=d}log(e.id,'Dividendes et coupons du trimestre'+(pp?' (nets de précompte 30 %)':''),pp?d*.7:d)}}
  for(const p of e.props){p.val*=1+S.immoW+.001*gauss();
   if(p.reno){if(--p.reno.left<=0){p.val+=p.renoCost*1.35;p.rentM=p.home?0:p.fullRent;p.reno=null;p.needs=false;log(e.id,`Rénovation terminée : ${p.t} à ${p.city}`,0)}}
-  else if(!p.home){if(p.occ){if(Math.random()<(p.com?.01:.006)){p.occ=false;p.vac=3+Math.floor(Math.random()*10);log(e.id,`Locataire parti : ${p.t} à ${p.city}`,0)}}else if(--p.vac<=0){p.occ=true;log(e.id,`Nouveau locataire : ${p.t} à ${p.city}`,0)}}
-  if(newMonth){const rent=(!p.home&&p.occ&&!p.reno)?p.rentM:0,ch=p.val*.012/12;if(pp){const tax=rent*(p.com?.30:.08);e.cash+=rent-ch-tax;e.y.rent+=rent;e.y.pm+=tax}else{e.cash+=rent-ch;e.y.inc+=rent;e.y.exp+=ch}}}
+  else if(!p.home){if(p.occ){if(Math.random()<(p.com?.01:.006)*(S.staff.reg?.5:1)){p.occ=false;p.vac=Math.ceil((3+Math.floor(Math.random()*10))*(S.staff.reg?.5:1));log(e.id,`Locataire parti : ${p.t} à ${p.city}`,0)}}else if(--p.vac<=0){p.occ=true;log(e.id,`Nouveau locataire : ${p.t} à ${p.city}`,0)}}
+  if(newMonth){const rent=(!p.home&&p.occ&&!p.reno)?p.rentM:0,ch=p.val*.012/12;flow(e,'Loyers',rent);flow(e,'Charges immobilières',-ch);if(pp){const tax=rent*(p.abroad?.20:p.com?.30:.08);flow(e,TAX,-tax);e.cash+=rent-ch-tax;e.y.rent+=rent;e.y.pm+=tax}else{e.cash+=rent-ch;e.y.inc+=rent;e.y.exp+=ch}}}
  if(newMonth&&e.props.length){const r=e.props.reduce((s,p)=>s+((!p.home&&p.occ&&!p.reno)?p.rentM:0),0);if(r)log(e.id,'Loyers du mois encaissés (avant charges)',r)}
- if(!pp){const c=(e.type==='holding'?6000:9000)/52;e.cash-=c;e.y.exp+=c}
- if(e.cash<0){const i=-e.cash*.10/52;e.cash-=i;if(!pp)e.y.exp+=i}
- for(const p of[...e.parts]){p.val*=1+.0006+.012*gauss();
+ if(!pp){const c=(e.type==='holding'?6000:9000)/52;e.cash-=c;e.y.exp+=c;flow(e,'Frais de société',-c)}
+ if(e.cash<0){const i=-e.cash*.10/52;e.cash-=i;flow(e,'Intérêts débiteurs',-i);if(!pp)e.y.exp+=i}
+ for(const p of[...e.projs]){
+  if(p.st==='chantier'){if(!S.staff.reg&&Math.random()<.012){p.left+=4;const x=Math.round(p.build*.03);e.cash-=x;p.cost+=x;log(e.id,`Retard de chantier : ${p.n} à ${p.city} (4 semaines de plus)`,-x)}
+   if(--p.left<=0){p.st='fini';S.flags.promo=1;queue.push({t:'Chantier terminé',h:`<p>${esc(p.n)} à ${p.city} est achevé pour le compte de ${esc(e.name)}. Dans l'onglet Immobilier, choisissez entre la vente à la découpe et la mise en location.</p>`})}}
+  else if(p.st==='vente'){const n=Math.min(p.units-p.sold,1+Math.floor(Math.random()*Math.max(1,p.units/12))),net=n*curUnit(p)*rnd(.97,1.03)*.97,uc=p.cost/(p.units-p.sold)*n,g=net-uc;
+   p.sold+=n;p.cost-=uc;e.cash+=net;flow(e,'Promotion immobilière',g);if(pp){const tax=Math.max(0,g)*.33;flow(e,TAX,-tax);e.cash-=tax;e.y.pm+=tax}else if(g>=0)e.y.inc+=g;else e.y.exp-=g;
+   log(e.id,`Vente de ${n} logement${n>1?'s':''} : ${p.n} à ${p.city}`,net);
+   if(p.sold>=p.units){e.projs=e.projs.filter(x=>x!==p);queue.push({t:'Programme entièrement vendu',h:`<p>Le dernier logement de ${esc(p.n)} à ${p.city} a trouvé acquéreur.</p>`})}}}
+ for(const p of[...e.parts]){const D=DIRS[p.dir||0];p.val*=1+.0006+.012*gauss();
+  if(p.exp&&--p.exp.left<=0){p.val*=1.35;p.lvl=(p.lvl||1)+1;p.exp=null;log(e.id,'Agrandissement terminé : '+p.n,0)}
   if(p.moon&&Math.random()<.003){p.val*=6;p.moon=0;p.pr=.06;p.risk=.02;queue.push({t:'Jackpot biotech',h:`<p>${esc(p.n)} obtient l'autorisation de mise sur le marché de son traitement. La valeur de votre participation est multipliée par six.</p>`});news(p.n+' décroche son autorisation européenne.')}
-  if(Math.random()<p.risk/52){e.parts=e.parts.filter(x=>x!==p);log(e.id,'Faillite : '+p.n,-p.val);queue.push({t:'Faillite',h:`<p>${esc(p.n)} est déclarée en faillite. Votre participation, détenue par ${esc(e.name)}, ne vaut plus rien.</p>`});continue}
-  if(q){const pr=p.val*p.pr/4*rnd(.6,1.4);if(pr>=0){if(pp){e.cash+=pr*.7;e.y.pm+=pr*.3;e.y.div+=pr}else{e.cash+=pr;e.y.rdt+=pr}log(e.id,'Dividende de '+p.n+(pp?' (net de précompte 30 %)':' (exonéré RDT)'),pp?pr*.7:pr)}
-   else{e.cash+=pr;log(e.id,'Renflouement de '+p.n,pr)}}
+  if(Math.random()<p.risk*D.r/52){e.parts=e.parts.filter(x=>x!==p);if(!pp)e.y.nd+=p.cost;log(e.id,'Faillite : '+p.n,-p.val);queue.push({t:'Faillite',h:`<p>${esc(p.n)} est déclarée en faillite. Votre participation, détenue par ${esc(e.name)}, ne vaut plus rien.</p>`});continue}
+  if(q){const pr=p.val*(p.pr+(p.boost||0)+D.b)/4*rnd(.6,1.4)-D.c/4;p.ytd=(p.ytd||0)+pr;flow(e,pr>=0?'Dividendes d\'entreprises':'Renflouements',pr);if(pp&&pr>0)flow(e,TAX,-pr*.3);
+   if(pr>=0){if(pp){e.cash+=pr*.7;e.y.pm+=pr*.3;e.y.div+=pr}else{e.cash+=pr;e.y.rdt+=pr}log(e.id,'Dividende de '+p.n+(pp?' (net de précompte 30 %)':' (exonéré RDT)'),pp?pr*.7:pr)}
+   else{e.cash+=pr;if(!pp)e.y.exp-=pr;log(e.id,'Renflouement de '+p.n,pr)}}
   if(p.fun&&e.id==='me')S.life.ent=clamp(S.life.ent+.15,0,100)}}
-function lifeWeek(){const me=E('me'),L=S.life,l=LVL[L.lvl];me.cash-=l.c;let up=0;
- for(const it of L.items){it.val*=1+it.g/52+(it.vol||0)*gauss()/3;up+=it.val*(it.up||0)/52}me.cash-=up;
+function sweep(){if(!S.staff.ges)return;for(const e of S.ents){
+ if(S.hes.stress&&e.sav.hes){e.cash+=e.sav.hes;log(e.id,'Votre gestionnaire retire vos avoirs de Hesbaye Direct',e.sav.hes);delete e.sav.hes}
+ const x=e.cash-S.sweep;if(x>5e4){for(const b of['meuse','ard'])e.sav[b]=(e.sav[b]||0)+x/2;e.cash-=x}else if(x<-5e4)pull(e,-x)}}
+function pull(e,n){for(const b of['meuse','ard']){const t=Math.min(n,e.sav[b]||0);if(t>0){e.sav[b]-=t;e.cash+=t;n-=t;if(e.sav[b]<1)delete e.sav[b]}}}
+function payDiv(c,v){const o=E(c.owner),pp=o.type==='pp';c.cash-=v;c.reserves-=v;flow(o,'Dividendes de vos sociétés',v);if(pp)flow(o,TAX,-v*.3);if(pp){o.cash+=v*.7;o.y.pm+=v*.3;o.y.div+=v}else{o.cash+=v;o.y.rdt+=v}S.flags.div=1;log(c.id,'Dividende versé à '+o.name,-v);log(o.id,'Dividende reçu de '+c.name,pp?v*.7:v)}
+const book=e=>({immo:e.props.reduce((s,p)=>s+p.cost-p.dep,0),fin:e.parts.reduce((s,p)=>s+p.cost,0)+subs(e.id).reduce((s,c)=>s+c.capital,0),stock:e.projs.reduce((s,p)=>s+p.cost,0),pf:Object.values(e.pf).reduce((s,h)=>s+h.cost,0),tres:e.cash+savVal(e)});
+function agModal(id,yr,res){const c=E(id);if(!c)return pump();const o=E(c.owner),pp=o.type==='pp',mx=Math.max(0,Math.min(res,c.cash,c.reserves));
+ const opt=(f,l)=>`<button class="choice" data-f="${f}"><b>${l}</b><small>${f?`${esc(o.name)} reçoit ${fmt(pp?mx*f*.7:mx*f)}${pp?' après précompte de 30 %':', sans impôt (RDT)'}`:'Le bénéfice reste dans la société.'}</small></button>`;
+ modal({title:'Assemblée générale · '+esc(c.name),body:`<p>Exercice ${yr} : bénéfice après impôt de <b class="num">${fmt(res)}</b>. Trésorerie disponible : <span class="num">${fmt(c.cash)}</span>.</p><p>Comment l'affecter ?</p>`+opt(0,'Tout mettre en réserve')+opt(.5,'Distribuer la moitié')+opt(1,'Distribuer le maximum'),btns:[],
+  after:()=>$$('#dlg .choice').forEach(b=>b.onclick=()=>{const v=mx*+b.dataset.f;if(v>1)payDiv(c,v);closeModal()})})}
+function lifeWeek(){const me=E('me'),L=S.life,l=LVL[L.lvl];me.cash-=l.c+staffCost()/52;flow(me,'Train de vie',-l.c);flow(me,'Family office',-staffCost()/52);let up=0;
+ for(const it of L.items){it.val*=1+it.g/52+(it.vol||0)*gauss()/3;up+=it.val*(it.up||0)/52}me.cash-=up;flow(me,'Entretien des biens de valeur',-up);
  const home=me.props.find(p=>p.home),target=l.b+Math.min(10,L.items.length*2)+(home?6:0)+(S.flags.fond?5:0)+(L.ent-50)/8;
  L.bon=clamp(L.bon+(target-L.bon)*.08,0,100);L.ent=clamp(L.ent+(50-L.ent)*.01,0,100);
- L.dis=clamp(L.dis+[.3,.05,-.2,-.6][L.lvl]-L.items.filter(i=>i.show).length*.06,0,100)}
+ L.dis=clamp(L.dis+[.3,.05,-.2,-.6][L.lvl]+(S.staff.sec?.4:0)-L.items.filter(i=>i.show).length*.06,0,100)}
 function bankWeek(){const H=S.hes;if(H.dead)return;
  if(!H.stress){if(Math.random()<(S.regime==='baisse'?.02:.004)){H.stress=1;news('Rumeurs de difficultés chez Hesbaye Direct : des clients retirent leurs dépôts.')}return}
  if(++H.stress<5){if(H.stress===3)news('Hesbaye Direct cherche un repreneur en urgence. La garantie des dépôts couvre 100 000 € par client.');return}
  if(Math.random()<.5){H.stress=0;news('Hesbaye Direct est recapitalisée. Les dépôts sont saufs.');return}
  H.dead=true;news('Faillite de Hesbaye Direct.');let lost=0;
  for(const e of S.ents){const t=e.terms.filter(x=>x.bank==='hes'),tot=(e.sav.hes||0)+t.reduce((s,x)=>s+x.amt,0);if(!tot)continue;
-  const rec=Math.min(tot,1e5)+Math.max(0,tot-1e5)*.4;lost+=tot-rec;e.cash+=rec;delete e.sav.hes;e.terms=e.terms.filter(x=>x.bank!=='hes');if(e.type!=='pp')e.y.exp+=tot-rec;log(e.id,'Faillite de Hesbaye Direct : dépôts récupérés',rec)}
+  const rec=Math.min(tot,1e5)+Math.max(0,tot-1e5)*.4;lost+=tot-rec;e.cash+=rec;delete e.sav.hes;e.terms=e.terms.filter(x=>x.bank!=='hes');if(e.type!=='pp')e.y.exp+=tot-rec;flow(e,'Pertes bancaires',rec-tot);log(e.id,'Faillite de Hesbaye Direct : dépôts récupérés',rec)}
  queue.push({t:'Faillite de Hesbaye Direct',h:lost?`<p>La banque est liquidée. La garantie des dépôts vous rembourse 100 000 € par titulaire, et le curateur 40 % du surplus.</p><p>Perte totale : <b class="num dn">${fmt(lost)}</b>.</p>`:'<p>La banque est liquidée. Vous n\'y aviez aucun dépôt : aucune perte.</p>'})}
 function pendWeek(){const me=E('me');S.pend=S.pend.filter(p=>{if(S.w<p.w)return true;
  if(p.k==='startup'){const r=Math.random();if(r<.2){me.cash+=p.a*8;me.y.gains+=p.a*7;queue.push({t:'Votre pari a payé',h:`<p>La start-up de votre ami est rachetée par un groupe américain. Vos ${fmt(p.a)} en valent huit fois plus : <b class="num up">${fmt(p.a*8)}</b>.</p>`})}else if(r<.5){me.cash+=p.a*1.2;queue.push({t:'Sortie honorable',h:`<p>La start-up de votre ami est revendue. Vous récupérez ${fmt(p.a*1.2)}.</p>`})}else queue.push({t:'Start-up liquidée',h:`<p>La start-up de votre ami dépose le bilan. Vos ${fmt(p.a)} sont perdus.</p>`})}
  if(p.k==='pret'){if(Math.random()<.5){me.cash+=p.a;S.life.ent=clamp(S.life.ent+3,0,100);queue.push({t:'Prêt remboursé',h:`<p>Votre cousin vous rembourse les ${fmt(p.a)} prêtés, avec une bouteille pour vous remercier.</p>`})}else{S.life.ent=clamp(S.life.ent-4,0,100);queue.push({t:'Prêt non remboursé',h:`<p>Le commerce de votre cousin a fermé. Vous ne reverrez pas vos ${fmt(p.a)}.</p>`})}}
  if(p.k==='struct'){const perf=S.px['e-monde']/p.ref-1,out=p.a*(1+Math.max(0,perf*.6));me.cash+=out-(out-p.a)*.3;me.y.pm+=(out-p.a)*.3;queue.push({t:'Produit structuré à échéance',h:`<p>Capital garanti rendu : ${fmt(p.a)}. Participation à la hausse des marchés : ${fmt(out-p.a)} bruts (précompte 30 %).</p>`})}
  return false})}
-function closing(){const yr=yearOf(S.w-1),rows=[];let totTax=0;
+function closing(){const yr=yearOf(S.w-1),rows=[],ags=[];let totTax=0;
  for(const e of S.ents){const y=e.y,pv=pfVal(e),tct=pv>1e6?pv*.003:0;let tax=0,det='';
-  if(e.type==='pp'){tax=Math.max(0,y.gains-1e4)*.10;det=`Plus-values nettes ${fmt(y.gains)}, exonération 10 000 €, taxe 10 % : ${fmt(tax)}. Précomptes déjà retenus à la source dans l'année : ${fmt(y.pm)}.`}
+  if(e.type==='pp'){tax=Math.max(0,y.gains-1e4)*.10;det=`Plus-values nettes ${fmt(y.gains)}, exonération 10 000 €, taxe 10 % : ${fmt(tax)}. Précomptes et impôts déjà retenus dans l'année : ${fmt(y.pm)}.`;e.cash-=tax+tct}
   else{let dep=0;for(const p of e.props){const d=p.cost*.03*Math.min(52,S.w-p.w)/52;p.dep+=d;dep+=d}
-   const base=y.inc-y.exp-dep,taxable=Math.max(0,base-e.loss);e.loss=base<0?e.loss-base:Math.max(0,e.loss-base);tax=taxable*.25;e.reserves+=base+y.rdt-tax-tct;
-   det=`Produits ${fmt(y.inc)}, charges ${fmt(y.exp)}, amortissements ${fmt(dep)}, dividendes exonérés (RDT) ${fmt(y.rdt)}. Base imposable ${fmt(taxable)}, ISoc 25 % : ${fmt(tax)}.`+(e.loss>0?` Perte reportée : ${fmt(e.loss)}.`:'')}
+   const base=y.inc-y.exp-dep,taxable=Math.max(0,base-e.loss);e.loss=base<0?e.loss-base:Math.max(0,e.loss-base);tax=taxable*.25*(S.staff.fis?.85:1);
+   const res=base+y.rdt-y.nd-tax-tct;e.reserves+=res;e.cash-=tax+tct;
+   e.accounts.unshift({yr,a:book(e),cap:e.capital,resv:e.reserves-res,res,cr:{inc:y.inc,rdt:y.rdt,exp:y.exp,dep,nd:y.nd,tax:tax+tct}});if(e.accounts.length>10)e.accounts.length=10;
+   if(res>1&&e.cash>1)ags.push({fn:()=>agModal(e.id,yr,res)});
+   det=`Produits ${fmt(y.inc)}, charges ${fmt(y.exp)}, amortissements ${fmt(dep)}, dividendes exonérés (RDT) ${fmt(y.rdt)}. Base imposable ${fmt(taxable)}, impôt des sociétés${S.staff.fis?' optimisé par votre fiscaliste':' 25 %'} : ${fmt(tax)}. Résultat de l'exercice : ${fmt(res)}.`+(e.loss>0?` Perte reportée : ${fmt(e.loss)}.`:'')}
   if(tct)det+=` Taxe sur les comptes-titres 0,30 % : ${fmt(tct)}.`;
-  e.cash-=tax+tct;totTax+=tax+tct;if(tax+tct>0)log(e.id,'Impôts de la clôture '+yr,-(tax+tct));rows.push({n:e.name,tax:tax+tct,det});
-  for(const p of e.props)if(!p.home){p.rentM=Math.round(p.rentM*1.02);p.fullRent=Math.round(p.fullRent*1.02)}e.y=newY()}
+  totTax+=tax+tct;flow(e,TAX,-(tax+tct));if(tax+tct>0)log(e.id,'Impôts de la clôture '+yr,-(tax+tct));rows.push({n:e.name,tax:tax+tct,det});
+  for(const p of e.props)if(!p.home){p.rentM=Math.round(p.rentM*1.02);p.fullRent=Math.round(p.fullRent*1.02)}for(const p of e.parts)p.ytd=0;e.y=newY()}
  const nw=netWorth(),prev=S.closings.length?S.closings[0].nw:14e7;S.closings.unshift({yr,nw,tax:totTax,rows});
- queue.push({t:'Clôture annuelle '+yr,h:`<p>Patrimoine net au 31 décembre : <b class="num">${fmt(nw)}</b> (${sgn(nw/prev-1)} sur l'année).</p>${rows.map(r=>`<p><b>${esc(r.n)}</b> : <span class="num">${fmt(r.tax)}</span> d'impôts.<br><span class="mute">${r.det}</span></p>`).join('')}<p class="mute">Les loyers sont indexés de 2 %. Les bénéfices des sociétés rejoignent leurs réserves et peuvent maintenant être distribués.</p>`})}
-function listingsWeek(){S.listings=S.listings.filter(l=>Math.random()>.12);while(S.listings.length<12)S.listings.push(genListing())}
+ queue.push({t:'Clôture annuelle '+yr,h:`<p>Patrimoine net au 31 décembre : <b class="num">${fmt(nw)}</b> (${sgn(nw/prev-1)} sur l'année).</p>${rows.map(r=>`<p><b>${esc(r.n)}</b> : <span class="num">${fmt(r.tax)}</span> d'impôts.<br><span class="mute">${r.det}</span></p>`).join('')}<p class="mute">Les loyers sont indexés de 2 %. Les comptes annuels de vos sociétés sont établis, leurs assemblées générales suivent.</p>`},...ags)}
+function listingsWeek(){S.listings=S.listings.filter(l=>Math.random()>.12);while(S.listings.filter(l=>!l.abroad).length<12)S.listings.push(genListing());while(S.listings.filter(l=>l.abroad).length<6)S.listings.push(genListing(false,true));S.lands=S.lands.filter(()=>Math.random()>.05);while(S.lands.length<5)S.lands.push(genLand())}
 function tick(){if(S.over)return;const pm=dateOf(S.w).getMonth();S.w++;const nm=dateOf(S.w).getMonth()!==pm,q=S.w%13===0;
- macro();for(const e of S.ents)entWeek(e,nm,q);pendWeek();lifeWeek();bankWeek();listingsWeek();
+ macro();for(const e of S.ents)entWeek(e,nm,q);pendWeek();lifeWeek();sweep();bankWeek();listingsWeek();
  if(S.w%52===0)closing();checkGoals();const nw=netWorth();S.nw.push(nw);
  if(nw<=0){S.over=true;queue.push({t:'Ruiné',h:'<p>Votre patrimoine net est tombé à zéro. Les 140 millions ont fondu.</p><p>Lancez une nouvelle partie depuis le journal.</p>'})}
  else if(!queue.length)maybeEvent()}
 
 /* ---------- Événements ---------- */
 const me=()=>E('me'),L=()=>S.life,adj=(k,d)=>{S.life[k]=clamp(S.life[k]+d,0,100)};
-const pay=a=>{me().cash-=a};
+const pay=a=>{me().cash-=a;flow(me(),'Événements et imprévus',-a)};
 const EVENTS={
  cousin:{t:'Un cousin dans le besoin',x:'Un cousin que vous n\'aviez plus vu depuis dix ans vous demande 80 000 € pour sauver son commerce.',c:[
   ['Lui donner les 80 000 €','Droits de donation en sus (5,5 %).',()=>{pay(84400);adj('ent',8);adj('bon',2);return'Il fond en larmes. Toute la famille est au courant le soir même.'}],
@@ -316,7 +358,7 @@ const EVENTS={
   ['Voir le dossier','Le bien apparaît dans les biens à vendre.',()=>{const l=genListing(true);S.listings.unshift(l);return`${l.t} à ${l.city}, affiché ${fmt(l.price)}. À vous de jouer dans l'onglet Immobilier.`}],
   ['Pas intéressé','',()=>'Le notaire appellera quelqu\'un d\'autre.']]},
  proces:{t:'Une assignation surprise',x:'Un ancien voisin vous réclame 400 000 € pour un prétendu trouble de voisinage. Votre avocat y voit une tentative d\'extorsion.',c:[
-  ['Se défendre en justice','Honoraires : 30 000 €.',()=>{pay(3e4);if(Math.random()<.8)return'Le tribunal le déboute. Affaire classée.';pay(12e4);return'Le juge lui accorde 120 000 €. Mauvaise surprise.'}],
+  ['Se défendre en justice','Honoraires : 30 000 €.',()=>{if(S.staff.avo)return'Votre avocate fait rejeter la demande en une audience, sans honoraires supplémentaires.';pay(3e4);if(Math.random()<.8)return'Le tribunal le déboute. Affaire classée.';pay(12e4);return'Le juge lui accorde 120 000 €. Mauvaise surprise.'}],
   ['Transiger pour 150 000 €','',()=>{pay(15e4);adj('dis',3);return'L\'affaire est close sans bruit.'}]]},
  gala:{t:'Gala de charité',x:'Vous êtes invité à un gala au profit de la recherche médicale. La table coûte 50 000 €.',c:[
   ['Prendre une table','',()=>{pay(5e4);adj('ent',5);adj('dis',-6);adj('bon',2);return'Belle soirée. Vous y croisez deux chefs d\'entreprise qui cherchent un investisseur.'}],
@@ -330,12 +372,13 @@ const EVENTS={
   ['Répondre à quelques-unes (100 000 € de dons)','',()=>{pay(1e5);adj('bon',2);adj('dis',-5);return'Le bouche-à-oreille fonctionne : il en arrive encore plus.'}],
   ['Tout ignorer','',()=>{adj('bon',-3);return'La pile grandit dans l\'entrée.'}]]},
  controle:{t:'Contrôle fiscal',x:'Le SPF Finances vous annonce un contrôle de vos revenus mobiliers et de vos structures.',c:[
-  ['Confier le dossier à votre fiduciaire (8 000 €)','',()=>{pay(8e3);return'Tout a été déclaré et retenu à la source. Le contrôle se clôture sans rectification.'}],
+  ['Confier le dossier à votre fiduciaire (8 000 €)','',()=>{if(S.staff.fis)return'Votre fiscaliste avait tout préparé. Le contrôle se clôture sans rectification et sans frais.';pay(8e3);return'Tout a été déclaré et retenu à la source. Le contrôle se clôture sans rectification.'}],
   ['Répondre vous-même','',()=>{if(Math.random()<.6)return'Après trois soirées de paperasse, le dossier est classé sans suite.';pay(25e3);adj('bon',-2);return'Une pièce manquait : 25 000 € d\'accroissement d\'impôt.'}]]}};
-function maybeEvent(){const d=S.life.dis,p=.16+(100-d)/250;if(Math.random()>p)return;
+function maybeEvent(){const d=S.life.dis,p=(.07+(100-d)/400)*(S.staff.sec?.6:1),EL=S.evtLast||(S.evtLast={});if(S.w-(S.evtW==null?-9:S.evtW)<4||Math.random()>p)return;
  let pool=['cousin','startup','arnaque','asso','struct','offmarket','gala','controle','proces'];
- if(d>55)pool.push('journaliste');if(d<55)pool.push('lettres','lettres','arnaque');if(d<45)pool.push('cambriolage');
- pool=pool.filter(k=>k!==S.lastEvt);S.evt=S.lastEvt=pick(pool)}
+ if(d>55)pool.push('journaliste');if(d<55)pool.push('lettres');if(d<45)pool.push('cambriolage');
+ const once=['cousin','startup','journaliste'];pool=pool.filter(k=>EL[k]==null||(!once.includes(k)&&S.w-EL[k]>78));if(!pool.length)return;
+ S.evt=pick(pool);EL[S.evt]=S.w;S.evtW=S.w}
 function showEvent(){const ev=EVENTS[S.evt];if(!ev){S.evt=null;return}
  modal({title:ev.t,body:`<p>${ev.x}</p>`+ev.c.map((c,i)=>`<button class="choice" data-i="${i}"><b>${c[0]}</b>${c[1]?`<small>${c[1]}</small>`:''}</button>`).join(''),btns:[],
   after:()=>$$('#dlg .choice').forEach(b=>b.onclick=()=>{const r=ev.c[+b.dataset.i][2]();S.evt=null;log('me','Événement : '+ev.t,0);modal({title:ev.t,body:`<p>${r}</p>`,btns:[{l:'Continuer',cls:'pri',f:()=>{done()}}]})})})}
@@ -354,6 +397,9 @@ const GOALS=[
  ['inc','Atteindre 2 M € de revenus annuels',()=>estIncome()>=2e6],
  ['nw1','Patrimoine net de 160 M €',()=>netWorth()>=16e7],
  ['fond','Créer votre fondation',()=>!!S.flags.fond],
+ ['staff','Engager trois membres de votre family office',()=>STAFF.filter(x=>S.staff[x.id]).length>=3],
+ ['etr','Acheter un bien à l\'étranger',()=>!!S.flags.etr],
+ ['promo','Terminer un programme de construction',()=>!!S.flags.promo],
  ['nw2','Patrimoine net de 250 M €',()=>netWorth()>=25e7]];
 function checkGoals(){for(const[k,l,f]of GOALS)if(!S.goals[k]&&f()){S.goals[k]=S.w;news('Objectif atteint : '+l+'.')}}
 
@@ -363,7 +409,7 @@ function modal({title,body,btns,after}){const d=$('#dlg');d.innerHTML=`<h2>${tit
  $('#ov').classList.add('on');if(after)after()}
 function closeModal(){$('#ov').classList.remove('on');save();render();pump()}
 function toast(t){modal({title:'Impossible',body:`<p>${t}</p>`,btns:[{l:'Compris',cls:'pri'}]})}
-function pump(){if($('#ov').classList.contains('on'))return;if(queue.length){const n=queue.shift();modal({title:n.t,body:n.h,btns:[{l:'Continuer',cls:'pri'}]});return}if(S.evt)showEvent()}
+function pump(){if($('#ov').classList.contains('on'))return;if(queue.length){const n=queue.shift();if(n.fn)return n.fn();modal({title:n.t,body:n.h,btns:[{l:'Continuer',cls:'pri'}]});return}if(S.evt)showEvent()}
 const dl=rows=>'<dl>'+rows.map(r=>`<dt${r[2]?' class="tot"':''}>${r[0]}</dt><dd${r[2]?' class="tot"':''}>${r[1]}</dd>`).join('')+'</dl>';
 function askAmt({title,intro,max,min=0,preview,ok,okLabel='Confirmer'}){max=Math.floor(Math.max(0,max));
  modal({title,body:`${intro?`<p>${intro}</p>`:''}<label for="amt">Montant en euros</label><input id="amt" type="number" min="0" step="1000" inputmode="numeric"><div class="chips">${[1e4,1e5,1e6,5e6,1e7,25e6].filter(c=>c<=max&&c>=min).map(c=>`<button type="button" class="chip" data-v="${c}">${fmtS(c)}</button>`).join('')}<button type="button" class="chip" data-v="${max}">Maximum</button></div><div id="amtPrev" class="prev"></div>`,
@@ -372,7 +418,7 @@ function askAmt({title,intro,max,min=0,preview,ok,okLabel='Confirmer'}){max=Math
 function done(){checkGoals();save();render();pump()}
 
 /* ---------- Rendu ---------- */
-const NAV=[['dash','Tableau de bord'],['bank','Banques'],['bourse','Bourse'],['immo','Immobilier'],['soc','Sociétés'],['vie','Vie privée'],['fisc','Fiscalité'],['journal','Journal']];
+const NAV=[['dash','Tableau de bord'],['bank','Banques'],['bourse','Bourse'],['immo','Immobilier'],['soc','Sociétés'],['groupe','Groupe'],['office','Family office'],['vie','Vie privée'],['fisc','Fiscalité'],['budget','Recettes et dépenses'],['journal','Journal']];
 function render(){const e=cur();$('#kDate').textContent=dstr(S.w);$('#kNw').textContent=fmt(netWorth());$('#kCashL').textContent='Compte à vue · '+e.name;
  const kc=$('#kCash');kc.textContent=fmt(e.cash);kc.className=e.cash<0?'dn':'';
  $('#nav').innerHTML=NAV.map(n=>`<button data-act="view" data-v="${n[0]}" class="${S.view===n[0]?'on':''}">${n[1]}</button>`).join('')+'<div class="sep">J\'agis pour</div>'+S.ents.map(x=>`<button class="ent ${x.id===S.cur?'on':''}" data-act="ent" data-v="${x.id}">${esc(x.name)}</button>`).join('');
@@ -389,7 +435,7 @@ function nwChart(){const a=S.nw,W=800,H=210,pl=64,pr=14,pt=12,pb=24;let mn=Math.
 const gauge=(l,v)=>`<div class="gauge"><span>${l}</span><div><i style="width:${v}%"></i></div><span class="num">${Math.round(v)}</span></div>`;
 function tree(e,d=0){const pad='   '.repeat(d);let s=`${pad}${d?'└ ':''}${esc(e.name)}  ${fmtS(entVal(e))}\n`;e.parts.forEach(p=>s+=`${pad}   └ ${esc(p.n)}  ${fmtS(p.val)}\n`);subs(e.id).forEach(c=>s+=tree(c,d+1));return s}
 const V={
-dash(){const nw=netWorth(),al={cash:tot(e=>e.cash),sav:tot(savVal),pf:tot(pfVal),prop:tot(propVal),part:tot(partVal),item:itemsVal()},sum=Object.values(al).reduce((s,x)=>s+Math.max(0,x),0)||1,inc=estIncome(),lc=lifeCost(),l=S.life;
+dash(){const nw=netWorth(),al={cash:tot(e=>e.cash),sav:tot(savVal),pf:tot(pfVal),prop:tot(propVal)+tot(projVal),part:tot(partVal),item:itemsVal()},sum=Object.values(al).reduce((s,x)=>s+Math.max(0,x),0)||1,inc=estIncome(),lc=lifeCost(),l=S.life;
  const y1=S.nw.length>52?nw/S.nw[S.nw.length-53]-1:null,mood={normal:['Marchés calmes','g'],euphorie:['Marchés euphoriques','br'],baisse:['Marchés en baisse','b']}[S.regime];
  return head('Tableau de bord',`Exercice ${yearOf(S.w)} · semaine ${S.w%52+1} sur 52`)+
  (S.w===0?'<p class="note">140 millions dorment sur votre compte à vue, sans rien rapporter. Suivez les objectifs ci-dessous : épargne, bourse, immobilier, puis vos sociétés. Avancez dans le temps avec le bouton <b>Semaine suivante</b>.</p>':'')+
@@ -424,24 +470,41 @@ bourse(){const e=cur();if(e.type==='immo')return head('Bourse')+forEnt()+'<p cla
  return`<tr><td><b>${a.n}</b>${a.min?'<br><span class="mute">Minimum 1 000 000 €, frais d\'entrée 1 %</span>':''}</td><td class="r num">${p.toLocaleString('fr-BE',{maximumFractionDigits:2})}</td><td class="r num">${sgn(w1)}</td><td class="r num">${y1==null?'<span class="mute">n. d.</span>':sgn(y1)}</td><td>${spark(h.slice(-52))}</td><td class="r num">${yld(a)?pct(yld(a)):'<span class="mute">capitalisation</span>'}</td>
  <td class="r num">${pos?fmt(v):'<span class="mute">0</span>'}</td><td class="r num">${pos?`<span class="${v>=pos.cost?'up':'dn'}">${fmtS(v-pos.cost)}</span>`:''}</td><td class="act"><button class="btn sm" data-act="buy" data-v="${a.id}">Acheter</button> <button class="btn sm" data-act="sell" data-v="${a.id}" ${pos?'':'disabled'}>Vendre</button></td></tr>`}).join('')}</tbody></table></div></div>`).join('')},
 immo(){const e=cur();if(e.type==='holding')return head('Immobilier')+forEnt()+'<p class="card">Une holding ne détient pas d\'immeubles en direct. Achetez en nom propre, ou créez une société immobilière détenue par la holding.</p>';
- const tab=S.tab.immo||'vente',own=e.props;
+ const tab=S.tab.immo||'vente',own=e.props,be=S.listings.filter(l=>!l.abroad),ab=S.listings.filter(l=>l.abroad);
  const mine=own.length?`<div class="grid g3">${own.map(p=>{const st=p.reno?`<span class="pill w">Travaux : ${p.reno.left} sem.</span>`:p.home?'<span class="pill br">Résidence principale</span>':p.occ?'<span class="pill g">Loué</span>':`<span class="pill b">Vide (${p.vac} sem.)</span>`;
  return`<div class="card prop"><h3>${p.t}</h3><div class="meta">${p.city} · ${REG[p.reg]} ${st}${p.needs&&!p.reno?' <span class="pill w">À rénover</span>':''}</div><dl><dt>Valeur estimée</dt><dd class="num">${fmt(p.val)}</dd><dt>Prix de revient</dt><dd class="num">${fmt(p.cost)}</dd>${p.home?'':`<dt>Loyer mensuel</dt><dd class="num">${fmt(p.rentM)}</dd><dt>Rendement brut</dt><dd class="num">${pct(p.rentM*12/p.val)}</dd>`}</dl>
  <div class="row">${p.needs&&!p.reno?`<button class="btn sm" data-act="reno" data-v="${p.id}">Rénover (${fmtS(p.renoCost)})</button>`:''}<button class="btn sm" data-act="sellProp" data-v="${p.id}">Vendre</button></div></div>`}).join('')}</div>`:'<p class="card mute">Aucun bien détenu par '+esc(e.name)+'.</p>';
- const sale=`<div class="grid g3">${S.listings.map(l=>`<div class="card prop"><h3>${l.t}</h3><div class="meta">${l.city} · ${REG[l.reg]} ${l.needs?'<span class="pill w">À rénover</span>':'<span class="pill g">Bon état</span>'}${l.off?' <span class="pill br">Hors marché</span>':''}</div>
+ const cards=ls=>`<div class="grid g3">${ls.map(l=>`<div class="card prop"><h3>${l.t}</h3><div class="meta">${l.city} · ${REG[l.reg]} ${l.needs?'<span class="pill w">À rénover</span>':'<span class="pill g">Bon état</span>'}${l.off?' <span class="pill br">Hors marché</span>':''}</div>
  <dl><dt>Prix demandé</dt><dd class="num"><b>${fmt(l.price)}</b></dd><dt>Estimation de l'expert</dt><dd class="num">${fmt(l.val)}</dd><dt>Loyer mensuel actuel</dt><dd class="num">${fmt(l.rentM)}</dd><dt>Rendement brut</dt><dd class="num">${pct(l.rentM*12/l.price)}</dd>${l.needs?`<dt>Travaux (${l.reno.weeks} sem.)</dt><dd class="num">${fmt(l.reno.cost)}</dd><dt>Loyer après travaux</dt><dd class="num">${fmt(l.fullRent)}</dd>`:''}</dl>
  <div class="row"><button class="btn sm pri" data-act="buyProp" data-v="${l.id}">Acheter</button>${l.nego?'':`<button class="btn sm" data-act="nego" data-v="${l.id}">Négocier</button>`}</div></div>`).join('')}</div>`;
- return head('Immobilier',`Indice des prix ${sgn(S.immo-1)} depuis 2027`)+forEnt()+`<div class="tabs"><button data-act="tab" data-k="immo" data-v="vente" class="${tab==='vente'?'on':''}">Biens à vendre (${S.listings.length})</button><button data-act="tab" data-k="immo" data-v="mine" class="${tab==='mine'?'on':''}">Biens de ${esc(e.name)} (${own.length})</button></div>`+(tab==='mine'?mine:sale)},
+ const lands=`<p class="note">Achetez un terrain, faites construire, puis vendez les logements un à un ou gardez l'immeuble en location. En nom propre, le bénéfice de promotion est taxé à 33 %. Dans une société immobilière, il entre dans le bénéfice (25 %).</p><div class="grid g3">${S.lands.map(l=>{const ca=l.units*l.up,dr=l.price*(l.reg==='F'?.12:.125),m=ca*.97-l.price-dr-l.build;return`<div class="card prop"><h3>Terrain à ${l.city}</h3><div class="meta">${REG[l.reg]} · permis pour : ${l.n}</div>
+ <dl><dt>Prix du terrain</dt><dd class="num"><b>${fmt(l.price)}</b></dd><dt>Coût de construction</dt><dd class="num">${fmt(l.build)}</dd><dt>Durée du chantier</dt><dd class="num">${l.weeks} semaines</dd><dt>Prix de vente par logement</dt><dd class="num">${fmt(l.up)}</dd><dt>Marge estimée avant impôt</dt><dd class="num up">${fmtS(m)}</dd></dl>
+ <div class="row"><button class="btn sm pri" data-act="buyLand" data-v="${l.id}">Acheter le terrain</button></div></div>`}).join('')}</div>`;
+ const projs=e.projs.length?`<div class="grid g3">${e.projs.map(p=>{const rem=p.units-p.sold,st={terrain:'<span class="pill">Terrain nu</span>',chantier:`<span class="pill w">Chantier : ${p.left} sem.</span>`,fini:'<span class="pill g">Achevé</span>',vente:`<span class="pill br">En vente : ${p.sold} sur ${p.units}</span>`}[p.st];
+ return`<div class="card prop"><h3>${p.n}</h3><div class="meta">${p.city} · ${REG[p.reg]} ${st}</div><dl><dt>Investi à ce jour</dt><dd class="num">${fmt(p.cost)}</dd>${p.st==='terrain'?`<dt>Coût de construction</dt><dd class="num">${fmt(p.build)}</dd><dt>Durée</dt><dd class="num">${p.weeks} semaines</dd>`:''}<dt>Prix actuel par logement</dt><dd class="num">${fmt(curUnit(p))}</dd><dt>Logements restants</dt><dd class="num">${rem}</dd></dl>
+ <div class="row">${p.st==='terrain'?`<button class="btn sm pri" data-act="build" data-v="${p.id}">Lancer la construction</button>`:''}${p.st==='fini'?`<button class="btn sm pri" data-act="projSell" data-v="${p.id}">Vendre à la découpe</button>`:''}${p.st==='fini'||p.st==='vente'?`<button class="btn sm" data-act="projKeep" data-v="${p.id}">Garder en location</button>`:''}</div></div>`}).join('')}</div>`:'<p class="card mute">Aucun projet de construction pour '+esc(e.name)+'.</p>';
+ const T=[['vente',`Belgique (${be.length})`],['etr',`Étranger (${ab.length})`],['terr',`Terrains à bâtir (${S.lands.length})`],['mine',`Biens de ${esc(e.name)} (${own.length})`],['proj',`Projets de ${esc(e.name)} (${e.projs.length})`]];
+ return head('Immobilier',`Indice des prix ${sgn(S.immo-1)} depuis 2027`)+forEnt()+`<div class="tabs">${T.map(t=>`<button data-act="tab" data-k="immo" data-v="${t[0]}" class="${tab===t[0]?'on':''}">${t[1]}</button>`).join('')}</div>`+({mine,terr:lands,proj:projs,etr:'<p class="note">Frais d\'acquisition : France 7,5 %, Italie 9 %, Espagne 10 %, Portugal 7,5 %, Dubaï 4 %. En nom propre, les loyers étrangers supportent environ 20 % d\'impôt.</p>'+cards(ab)}[tab]||cards(be))},
 soc(){const e=cur(),cos=S.ents.filter(x=>x.type!=='pp'),canP=e.type!=='immo';
  return head('Sociétés','Holding, société immobilière et participations')+
  `<div class="card" style="margin-bottom:14px"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><h2 style="margin:0">Vos sociétés</h2><button class="btn pri" data-act="newCo">Créer une société</button></div>
  ${cos.length?`<div class="tw" style="margin-top:10px"><table><thead><tr><th>Société</th><th>Détenue par</th><th class="r">Capital</th><th class="r">Réserves distribuables</th><th class="r">Résultat en cours</th><th class="r">Trésorerie</th><th class="r">Valeur</th><th></th></tr></thead><tbody>${cos.map(c=>`<tr><td><b>${esc(c.name)}</b><br><span class="mute">${typeName(c)}</span></td><td>${esc(E(c.owner).name)}</td><td class="r num">${fmtS(c.capital)}</td><td class="r num">${fmtS(c.reserves)}</td><td class="r num">${fmtS(c.y.inc+c.y.rdt-c.y.exp)}</td><td class="r num ${c.cash<0?'dn':''}">${fmtS(c.cash)}</td><td class="r num">${fmtS(entVal(c))}</td>
- <td class="act"><button class="btn sm" data-act="apport" data-v="${c.id}">Apport</button> <button class="btn sm" data-act="divid" data-v="${c.id}" ${c.reserves>1&&c.cash>1?'':'disabled'}>Dividende</button> <button class="btn sm" data-act="redcap" data-v="${c.id}" ${c.capital>1&&c.cash>1?'':'disabled'}>Réduire le capital</button></td></tr>`).join('')}</tbody></table></div>`
+ <td class="act"><button class="btn sm" data-act="accounts" data-v="${c.id}">Comptes</button> <button class="btn sm" data-act="apport" data-v="${c.id}">Apport</button> <button class="btn sm" data-act="divid" data-v="${c.id}" ${c.reserves>1&&c.cash>1?'':'disabled'}>Dividende</button> <button class="btn sm" data-act="redcap" data-v="${c.id}" ${c.capital>1&&c.cash>1?'':'disabled'}>Réduire le capital</button></td></tr>`).join('')}</tbody></table></div>`
  :'<p class="mute" style="margin:10px 0 0">Aucune société. Une <b>holding</b> reçoit les dividendes de ses filiales sans impôt (régime RDT) et gère un portefeuille. Une <b>société immobilière</b> achète et loue des immeubles, amortit ses bâtiments et paie l\'ISoc à 25 % au lieu de l\'impôt des personnes.</p>'}</div>`+forEnt()+
- `<div class="card" style="margin-bottom:14px"><h2>Participations de ${esc(e.name)}</h2>${e.parts.length?`<div class="tw"><table><thead><tr><th>Entreprise</th><th>Secteur</th><th class="r">Valeur</th><th class="r">Bénéfice distribué</th><th></th></tr></thead><tbody>${e.parts.map(p=>`<tr><td><b>${esc(p.n)}</b></td><td>${p.sec}</td><td class="r num">${fmt(p.val)}</td><td class="r num">${pct(p.pr)} par an</td><td class="act"><button class="btn sm" data-act="sellPart" data-v="${p.id}">Revendre</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="mute">Aucune participation.</p>'}</div>
- <div class="card"><h2>Entreprises à reprendre</h2>${canP?'':'<p class="warn">Une société immobilière ne rachète pas d\'entreprises. Changez d\'entité.</p>'}<div class="tw"><table><thead><tr><th>Entreprise</th><th>Secteur</th><th class="r">Prix (100 %)</th><th class="r">Bénéfice distribué</th><th>Risque de faillite</th><th></th></tr></thead><tbody>
+ ` <div class="card"><h2>Entreprises à reprendre</h2>${canP?'':'<p class="warn">Une société immobilière ne rachète pas d\'entreprises. Changez d\'entité.</p>'}<div class="tw"><table><thead><tr><th>Entreprise</th><th>Secteur</th><th class="r">Prix (100 %)</th><th class="r">Bénéfice distribué</th><th>Risque de faillite</th><th></th></tr></thead><tbody>
  ${S.market.map(p=>`<tr><td><b>${esc(p.n)}</b>${p.moon?'<br><span class="mute">Aucun bénéfice. Peut valoir six fois plus, ou zéro.</span>':p.fun?'<br><span class="mute">Perd de l\'argent, mais vous rend populaire.</span>':''}</td><td>${p.sec}</td><td class="r num">${fmt(p.val)}</td><td class="r num">${pct(p.pr)} par an</td><td><span class="pill ${p.risk>.05?'b':p.risk>.02?'w':'g'}">${p.risk>.05?'Élevé':p.risk>.02?'Moyen':'Faible'}</span></td><td class="act"><button class="btn sm" data-act="buyPart" data-v="${p.id}" ${canP?'':'disabled'}>Racheter</button></td></tr>`).join('')}</tbody></table></div>
  <p class="mute" style="margin:10px 0 0">Dividendes trimestriels. En nom propre : précompte de 30 %. Via une holding : exonérés (RDT), et la plus-value de revente aussi.</p></div>`},
+groupe(){const all=[];S.ents.forEach(e=>e.parts.forEach(p=>all.push([e,p])));const cos=S.ents.filter(x=>x.type!=='pp'),tv=all.reduce((s,x)=>s+x[1].val,0),ty=all.reduce((s,x)=>s+(x[1].ytd||0),0);
+ return head('Groupe','Toutes vos sociétés et vos entreprises, en un coup d\'œil')+`<div class="grid g4" style="margin-bottom:14px">
+ <div class="card tile"><small>Sociétés de structure</small><b>${cos.length}</b><br><span class="mute">valeur ${fmtS(cos.filter(c=>c.owner==='me').reduce((s,c)=>s+entVal(c),0))}</span></div>
+ <div class="card tile"><small>Entreprises détenues</small><b>${all.length}</b><br><span class="mute">valeur ${fmtS(tv)}</span></div>
+ <div class="card tile"><small>Bénéfices distribués cette année</small><b class="${ty>=0?'up':'dn'}">${fmtS(ty)}</b></div>
+ <div class="card tile"><small>Résultat en cours des sociétés</small><b>${fmtS(cos.reduce((s,c)=>s+c.y.inc+c.y.rdt-c.y.exp-c.y.nd,0))}</b><br><span class="mute">avant amortissements et impôt</span></div></div>
+ <div class="card" style="margin-bottom:14px"><h2>Vos entreprises</h2>${all.length?`<div class="tw"><table><thead><tr><th>Entreprise</th><th>Détenue par</th><th>Taille</th><th>Direction</th><th class="r">Valeur</th><th class="r">Rendement</th><th class="r">Distribué cette année</th><th></th></tr></thead><tbody>${all.map(([e,p])=>`<tr><td><b>${esc(p.n)}</b><br><span class="mute">${p.sec}</span></td><td>${esc(e.name)}</td><td><span class="pill">Niveau ${p.lvl||1}</span>${p.exp?` <span class="pill w">Agrandissement : ${p.exp.left} sem.</span>`:''}</td><td>${DIRS[p.dir||0].n}</td><td class="r num">${fmt(p.val)}</td><td class="r num">${pct(p.pr+(p.boost||0)+DIRS[p.dir||0].b)}</td><td class="r num">${fmt(p.ytd||0)}</td><td class="act"><button class="btn sm pri" data-act="manage" data-v="${p.id}" data-e="${e.id}">Gérer</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="mute">Aucune entreprise pour le moment. Rachetez-en une dans l\'onglet Sociétés.</p>'}</div>
+ <div class="card"><h2>Sociétés de structure</h2>${cos.length?`<div class="tw"><table><thead><tr><th>Société</th><th>Détenue par</th><th class="r">Immeubles</th><th class="r">Titres</th><th class="r">Entreprises</th><th class="r">Trésorerie et épargne</th><th class="r">Valeur totale</th><th></th></tr></thead><tbody>${cos.map(c=>`<tr><td><b>${esc(c.name)}</b><br><span class="mute">${typeName(c)}</span></td><td>${esc(E(c.owner).name)}</td><td class="r num">${fmtS(propVal(c)+projVal(c))}</td><td class="r num">${fmtS(pfVal(c))}</td><td class="r num">${fmtS(partVal(c))}</td><td class="r num">${fmtS(c.cash+savVal(c))}</td><td class="r num"><b>${fmtS(entVal(c))}</b></td><td class="act"><button class="btn sm" data-act="accounts" data-v="${c.id}">Comptes</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="mute">Aucune société. Créez-en une dans l\'onglet Sociétés.</p>'}</div>`},
+office(){const n=STAFF.filter(x=>S.staff[x.id]).length;return head('Family office','Votre équipe personnelle, payée depuis votre compte privé')+`<div class="grid g4" style="margin-bottom:14px"><div class="card tile"><small>Collaborateurs</small><b>${n} sur ${STAFF.length}</b></div><div class="card tile"><small>Masse salariale annuelle</small><b>${fmtS(staffCost())}</b></div></div>
+ <div class="card" style="margin-bottom:14px"><div class="tw"><table><thead><tr><th>Poste</th><th>Ce qu'il fait pour vous</th><th class="r">Coût annuel</th><th></th></tr></thead><tbody>${STAFF.map(x=>`<tr><td><b>${x.n}</b><br>${S.staff[x.id]?'<span class="pill g">En poste</span>':'<span class="pill">Poste vacant</span>'}</td><td>${x.d}</td><td class="r num">${fmt(x.c)}</td><td class="act"><button class="btn sm ${S.staff[x.id]?'':'pri'}" data-act="staff" data-v="${x.id}">${S.staff[x.id]?'Licencier':'Engager'}</button></td></tr>`).join('')}</tbody></table></div></div>
+ ${S.staff.ges?`<div class="card"><h2>Réserve de trésorerie</h2><p>Votre gestionnaire laisse ce montant sur chaque compte à vue et place le reste sur l'épargne (Banque de la Meuse et Crédit Ardennais).</p><div class="tabs">${[1e6,5e6,1e7,25e6].map(v=>`<button data-act="sweep" data-v="${v}" class="${S.sweep===v?'on':''}">${fmtS(v)}</button>`).join('')}</div></div>`:''}`},
 vie(){const l=S.life,m=me();return head('Vie privée','Ces dépenses sortent de votre compte personnel')+
  `<div class="grid g2"><div class="card"><h2>Train de vie</h2>${LVL.map((x,i)=>`<button class="choice" data-act="lvl" data-v="${i}" style="${i===l.lvl?'border-color:var(--pine);box-shadow:inset 3px 0 0 var(--pine)':''}"><b>${x.n}</b> <span class="num">· ${fmt(x.c)} par semaine</span><small>${x.d}</small></button>`).join('')}
  <div style="margin-top:14px">${gauge('Bonheur',l.bon)}${gauge('Entourage',l.ent)}${gauge('Discrétion',l.dis)}</div><p class="mute" style="margin:8px 0 0">Moins vous êtes discret, plus vous recevez de sollicitations, d'arnaques et de visites indésirables.</p></div>
@@ -451,7 +514,7 @@ vie(){const l=S.life,m=me();return head('Vie privée','Ces dépenses sortent de 
  <div class="card"><h2>Se faire plaisir</h2><div class="tw"><table><tbody>${ITEMS.map((it,i)=>`<tr><td><b>${it.n}</b><br><span class="mute">${it.g<0?'Perd '+pct(-it.g,0)+' par an':'Prend de la valeur avec le temps'}${it.up?' · entretien '+pct(it.up,0)+' par an':''}${it.show?' · très voyant':''}</span></td><td class="r num">${fmt(it.p)}</td><td class="act"><button class="btn sm" data-act="item" data-v="${i}">Acheter</button></td></tr>`).join('')}</tbody></table></div></div>
  <div class="card"><h2>Vos biens de valeur</h2>${l.items.length?`<div class="tw"><table><tbody>${l.items.map((it,i)=>`<tr><td>${it.n}</td><td class="r num">${fmt(it.val)}</td><td class="act"><button class="btn sm" data-act="sellItem" data-v="${i}">Revendre</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="mute">Rien pour le moment.</p>'}
  <p class="mute" style="margin:10px 0 0">Compte personnel : <span class="num">${fmt(m.cash)}</span></p></div></div>`},
-fisc(){const R=[['Gain de loterie','Non imposable en Belgique'],['Compte d\'épargne (particulier)','Exonéré jusqu\'à 1 020 € d\'intérêts par an, puis 15 %'],['Comptes à terme, coupons, dividendes (particulier)','Précompte mobilier de 30 %, retenu à la source'],['Plus-values sur titres (particulier)','10 % au-delà de 10 000 € de plus-values nettes par an'],['Taxe sur les opérations de bourse','0,35 % sur les actions, 0,12 % sur les ETF et obligations'],['Taxe sur les comptes-titres','0,30 % par an si le portefeuille dépasse 1 000 000 €'],['Achat d\'un immeuble','Droits d\'enregistrement 12,5 % (12 % en Flandre), 3 % en Wallonie pour l\'habitation propre et unique, plus le notaire'],['Loyers (particulier)','Habitation : impôt forfaitaire sur le revenu cadastral, environ 8 % du loyer. Commerce et bureaux : environ 30 %'],['Revente d\'un immeuble (particulier)','16,5 % sur la plus-value si revente dans les 5 ans, sinon exonéré'],['Société','Impôt des sociétés 25 % sur le bénéfice, après charges et amortissement des immeubles (3 % par an). Pertes reportables'],['Dividende d\'une filiale vers la holding','Exonéré à 100 % (régime RDT)'],['Dividende d\'une société vers vous','Précompte mobilier de 30 %'],['Donation mobilière','3,3 % en ligne directe, 5,5 % aux autres']];
+fisc(){const R=[['Gain de loterie','Non imposable en Belgique'],['Compte d\'épargne (particulier)','Exonéré jusqu\'à 1 020 € d\'intérêts par an, puis 15 %'],['Comptes à terme, coupons, dividendes (particulier)','Précompte mobilier de 30 %, retenu à la source'],['Plus-values sur titres (particulier)','10 % au-delà de 10 000 € de plus-values nettes par an'],['Taxe sur les opérations de bourse','0,35 % sur les actions, 0,12 % sur les ETF et obligations'],['Taxe sur les comptes-titres','0,30 % par an si le portefeuille dépasse 1 000 000 €'],['Achat d\'un immeuble','Droits d\'enregistrement 12,5 % (12 % en Flandre), 3 % en Wallonie pour l\'habitation propre et unique, plus le notaire'],['Loyers (particulier)','Habitation : impôt forfaitaire sur le revenu cadastral, environ 8 % du loyer. Commerce et bureaux : environ 30 %'],['Revente d\'un immeuble (particulier)','16,5 % sur la plus-value si revente dans les 5 ans, sinon exonéré'],['Société','Impôt des sociétés 25 % sur le bénéfice, après charges et amortissement des immeubles (3 % par an). Pertes reportables'],['Dividende d\'une filiale vers la holding','Exonéré à 100 % (régime RDT)'],['Dividende d\'une société vers vous','Précompte mobilier de 30 %'],['Donation mobilière','3,3 % en ligne directe, 5,5 % aux autres'],['Immobilier à l\'étranger','Frais d\'acquisition du pays (4 à 10 %). Loyers en nom propre : environ 20 %'],['Promotion immobilière','En nom propre : 33 % sur le bénéfice de chaque vente. En société : dans le bénéfice imposable'],['Fiscaliste (family office)','Réduit de 15 % l\'impôt des sociétés']];
  return head('Fiscalité','Tout est calculé pour vous. Les règles sont simplifiées par rapport à la réalité.')+
  `<div class="card" style="margin-bottom:14px"><h2>Exercice ${yearOf(S.w)} en cours</h2><div class="tw"><table><thead><tr><th>Entité</th><th class="r">Intérêts et dividendes</th><th class="r">Loyers</th><th class="r">Plus-values réalisées</th><th class="r">Déjà retenu à la source</th><th class="r">Impôt estimé à la clôture</th></tr></thead><tbody>
  ${S.ents.map(e=>{const y=e.y,pp=e.type==='pp',pv=pfVal(e),tct=pv>1e6?pv*.003:0,est=pp?Math.max(0,y.gains-1e4)*.1+tct:Math.max(0,y.inc-y.exp-e.props.reduce((s,p)=>s+p.cost*.03*Math.min(52,S.w-p.w)/52,0)-e.loss)*.25+tct;
@@ -459,11 +522,24 @@ fisc(){const R=[['Gain de loterie','Non imposable en Belgique'],['Compte d\'épa
  <p class="mute" style="margin:10px 0 0">Clôture automatique après la semaine 52. Gardez de quoi payer sur chaque compte à vue : un découvert coûte 10 % par an.</p></div>
  <div class="grid g2"><div class="card"><h2>Règles du jeu</h2><div class="tw"><table><tbody>${R.map(r=>`<tr><td><b>${r[0]}</b></td><td>${r[1]}</td></tr>`).join('')}</tbody></table></div></div>
  <div class="card"><h2>Clôtures passées</h2>${S.closings.length?`<div class="tw"><table><thead><tr><th>Année</th><th class="r">Patrimoine net</th><th class="r">Impôts de clôture</th></tr></thead><tbody>${S.closings.map(c=>`<tr><td>${c.yr}</td><td class="r num">${fmt(c.nw)}</td><td class="r num">${fmt(c.tax)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="mute">Première clôture fin 2027.</p>'}</div></div>`},
+budget(){const e=cur(),ks=[];for(let i=0;i<6;i++){const d=dateOf(S.w);d.setDate(1);d.setMonth(d.getMonth()-i);ks.unshift(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'))}
+ const lab=k=>new Date(+k.slice(0,4),+k.slice(5)-1,1).toLocaleDateString('fr-BE',{month:'short',year:'2-digit'}),get=(x,k)=>((x.mh||[]).find(m=>m.k===k)||{f:{}}).f,
+  sum=(f,s)=>Object.values(f).reduce((t,v)=>t+(s>0?Math.max(0,v):Math.min(0,v)),0),cats=s=>{const c=[];ks.forEach(k=>Object.entries(get(e,k)).forEach(([n,v])=>{if(v*s>0&&!c.includes(n))c.push(n)}));return c},
+  line=(n,s)=>`<tr><td>${n}</td>${ks.map(k=>{const v=get(e,k)[n]||0,x=s>0?Math.max(0,v):Math.min(0,v);return`<td class="r num">${x?fmt(Math.abs(x)):'<span class="mute">·</span>'}</td>`}).join('')}</tr>`,
+  totl=(l,fn,cl)=>`<tr><td><b>${l}</b></td>${ks.map(k=>{const v=fn(get(e,k));return`<td class="r num ${cl===1?(v>=0?'up':'dn'):''}"><b>${fmt(v)}</b></td>`}).join('')}</tr>`,k0=ks[5],k1=ks[4];
+ return head('Recettes et dépenses','Mois par mois, pour vous et pour chaque société')+
+ `<div class="card" style="margin-bottom:14px"><h2>Vue d'ensemble</h2><div class="tw"><table><thead><tr><th>Entité</th><th class="r">Recettes ${lab(k1)}</th><th class="r">Dépenses ${lab(k1)}</th><th class="r">Solde ${lab(k1)}</th><th class="r">Recettes ${lab(k0)} (en cours)</th><th class="r">Dépenses ${lab(k0)}</th><th class="r">Solde ${lab(k0)}</th><th></th></tr></thead><tbody>
+ ${S.ents.map(x=>{const a=get(x,k1),b=get(x,k0),c=(f)=>{const r=sum(f,1),d=sum(f,-1);return`<td class="r num">${fmt(r)}</td><td class="r num">${fmt(-d)}</td><td class="r num ${r+d>=0?'up':'dn'}"><b>${fmt(r+d)}</b></td>`};return`<tr><td><b>${esc(x.name)}</b><br><span class="mute">${typeName(x)}</span></td>${c(a)}${c(b)}<td class="act"><button class="btn sm" data-act="ent" data-v="${x.id}">Détail</button></td></tr>`}).join('')}</tbody></table></div></div>
+ <div class="card"><h2>Détail de ${esc(e.name)} sur six mois</h2><div class="tw"><table><thead><tr><th></th>${ks.map(k=>`<th class="r">${lab(k)}</th>`).join('')}</tr></thead><tbody>
+ <tr><th colspan="7">Recettes</th></tr>${cats(1).map(n=>line(n,1)).join('')||'<tr><td colspan="7" class="mute">Aucune recette sur la période.</td></tr>'}${totl('Total des recettes',f=>sum(f,1))}
+ <tr><th colspan="7" style="padding-top:14px">Dépenses</th></tr>${cats(-1).map(n=>line(n,-1)).join('')||'<tr><td colspan="7" class="mute">Aucune dépense sur la période.</td></tr>'}${totl('Total des dépenses',f=>-sum(f,-1))}
+ ${totl('Solde du mois',f=>sum(f,1)+sum(f,-1),1)}</tbody></table></div>
+ <p class="mute" style="margin:10px 0 0">Les achats et ventes de placements, d'immeubles et d'entreprises ne sont pas des dépenses : seuls leurs revenus, leurs frais et les plus-values réalisées figurent ici. Les intérêts et dividendes tombent chaque trimestre.</p></div>`},
 journal(){return head('Journal','Les 150 derniers mouvements')+`<div class="card"><div class="tw"><table><thead><tr><th>Semaine du</th><th>Entité</th><th>Mouvement</th><th class="r">Montant</th></tr></thead><tbody>${S.log.slice(0,150).map(l=>`<tr><td class="num">${dateOf(l.w).toLocaleDateString('fr-BE')}</td><td>${esc((E(l.e)||{name:'—'}).name)}</td><td>${esc(l.t)}</td><td class="r num ${l.a<0?'dn':l.a>0?'up':''}">${l.a?fmt(l.a):''}</td></tr>`).join('')}</tbody></table></div></div>
  <p style="margin-top:16px"><button class="btn danger" data-act="reset">Recommencer une nouvelle partie</button> <span class="mute">La partie est sauvegardée automatiquement dans ce navigateur.</span></p>`}};
 
 /* ---------- Actions ---------- */
-const need=(e,a)=>e.cash>=a||(toast(`Il manque ${fmt(a-e.cash)} sur le compte à vue de ${esc(e.name)}.`),false);
+const need=(e,a)=>{if(e.cash<a&&S.staff.ges)pull(e,a-e.cash+1);return e.cash>=a||(toast(`Il manque ${fmt(a-e.cash)} sur le compte à vue de ${esc(e.name)}.`),false)};
 const A={
  view(d){S.view=d.v;render();$('#main').scrollTop=0},ent(d){S.cur=d.v;render()},tab(d){S.tab[d.k]=d.v;render()},
  next(){if(S.over)return pump();tick();done()},
@@ -490,20 +566,43 @@ const A={
    o.cash-=a+2500;if(o.type!=='pp')o.y.exp+=2500;const c=mkEnt('c'+(S.seq++),t,n,o.id,a);S.ents.push(c);S.cur=c.id;log(c.id,`Constitution de ${n} (apport de ${o.name})`,a);news(`Constitution de la société ${n}.`);done()}}]})},
  apport(d){const c=E(d.v),o=E(c.owner);askAmt({title:'Apport en capital · '+esc(c.name),intro:`Versé par ${esc(o.name)}. Aucun impôt sur un apport.`,max:o.cash,ok:v=>{o.cash-=v;c.cash+=v;c.capital+=v;log(c.id,'Apport en capital de '+o.name,v)}})},
  divid(d){const c=E(d.v),o=E(c.owner),pp=o.type==='pp';askAmt({title:'Distribuer un dividende · '+esc(c.name),intro:`Bénéficiaire : ${esc(o.name)}. Limité aux réserves et à la trésorerie.`,max:Math.min(c.reserves,c.cash),preview:v=>dl(pp?[['Précompte mobilier 30 %','− '+fmt(v*.3)],['Vous recevez',fmt(v*.7),1]]:[['Régime RDT','Exonéré à 100 %'],[esc(o.name)+' reçoit',fmt(v),1]]),
-  ok:v=>{c.cash-=v;c.reserves-=v;if(pp){o.cash+=v*.7;o.y.pm+=v*.3;o.y.div+=v}else{o.cash+=v;o.y.rdt+=v}S.flags.div=1;log(c.id,'Dividende versé à '+o.name,-v);log(o.id,'Dividende reçu de '+c.name,pp?v*.7:v)}})},
+  ok:v=>payDiv(c,v)})},
  redcap(d){const c=E(d.v),o=E(c.owner),pp=o.type==='pp',sh=c.reserves>0?c.reserves/(c.capital+c.reserves):0;askAmt({title:'Réduire le capital · '+esc(c.name),intro:`Le remboursement est imputé au prorata sur le capital et sur les réserves (${pct(sh,0)} de réserves).`,max:Math.min(c.capital/(1-sh||1),c.cash),
   preview:v=>dl([['Part de capital, sans impôt',fmt(v*(1-sh))],['Part de réserves, traitée comme un dividende',fmt(v*sh)],[pp?'Précompte 30 % sur cette part':'Régime RDT',pp?'− '+fmt(v*sh*.3):'Exonéré'],[esc(o.name)+' reçoit',fmt(v-(pp?v*sh*.3:0)),1]]),
   ok:v=>{const r=v*sh;c.cash-=v;c.capital=Math.max(0,c.capital-(v-r));c.reserves-=r;if(pp){o.cash+=v-r*.3;o.y.pm+=r*.3;o.y.div+=r}else{o.cash+=v;o.y.rdt+=r}log(c.id,'Réduction de capital vers '+o.name,-v)}})},
- buyPart(d){const e=cur(),p=S.market.find(x=>x.id===d.v),fee=p.val*.02;modal({title:'Racheter · '+esc(p.n),body:`<p>Acheteur : <b>${esc(e.name)}</b></p><div class="prev">${dl([['Prix des actions',fmt(p.val)],['Avocats et audit 2 %',fmt(fee)],['Total',fmt(p.val+fee),1],['Dividende annuel attendu',fmt(p.val*p.pr)+(e.type==='pp'?' brut, précompte 30 %':' exonéré (RDT)')]])}</div>`,
-  btns:[{l:'Annuler'},{l:'Signer la reprise',cls:'pri',f:()=>{if(!need(e,p.val+fee))return false;e.cash-=p.val+fee;S.market=S.market.filter(x=>x!==p);e.parts.push({...p,cost:p.val+fee});log(e.id,'Reprise de '+p.n,-(p.val+fee));done()}}]})},
- sellPart(d){const e=cur(),p=e.parts.find(x=>x.id===d.v),net=p.val*.97,g=net-p.cost;modal({title:'Revendre · '+esc(p.n),body:`<div class="prev">${dl([['Prix de cession',fmt(p.val)],['Frais de cession 3 %','− '+fmt(p.val*.03)],[g>=0?'Plus-value':'Moins-value',fmt(g)],['Fiscalité',e.type==='pp'?'Comptée dans vos plus-values de l\'année':'Exonérée (participation de plus de 10 %)'],['Vous recevez',fmt(net),1]])}</div>`,
-  btns:[{l:'Annuler'},{l:'Vendre',cls:'pri',f:()=>{e.cash+=net;if(e.type==='pp')e.y.gains+=g;else e.y.rdt+=g;e.parts=e.parts.filter(x=>x!==p);const{cost,...m}=p;S.market.push(m);log(e.id,'Cession de '+p.n,net);done()}}]})},
+ buyPart(d){const e=cur(),p=S.market.find(x=>x.id===d.v),fee=p.val*(S.staff.avo?.01:.02);modal({title:'Racheter · '+esc(p.n),body:`<p>Acheteur : <b>${esc(e.name)}</b></p><div class="prev">${dl([['Prix des actions',fmt(p.val)],[S.staff.avo?'Avocats et audit 1 % (votre avocate)':'Avocats et audit 2 %',fmt(fee)],['Total',fmt(p.val+fee),1],['Dividende annuel attendu',fmt(p.val*p.pr)+(e.type==='pp'?' brut, précompte 30 %':' exonéré (RDT)')]])}</div>`,
+  btns:[{l:'Annuler'},{l:'Signer la reprise',cls:'pri',f:()=>{if(!need(e,p.val+fee))return false;e.cash-=p.val+fee;S.market=S.market.filter(x=>x!==p);e.parts.push({...p,cost:p.val+fee,lvl:1,dir:0,boost:0,ytd:0});log(e.id,'Reprise de '+p.n,-(p.val+fee));done()}}]})},
+ sellPart(d){const e=d.e?E(d.e):cur(),p=e.parts.find(x=>x.id===d.v),net=p.val*.97,g=net-p.cost;modal({title:'Revendre · '+esc(p.n),body:`<div class="prev">${dl([['Prix de cession',fmt(p.val)],['Frais de cession 3 %','− '+fmt(p.val*.03)],[g>=0?'Plus-value':'Moins-value',fmt(g)],['Fiscalité',e.type==='pp'?'Comptée dans vos plus-values de l\'année':'Exonérée (participation de plus de 10 %)'],['Vous recevez',fmt(net),1]])}</div>`,
+  btns:[{l:'Annuler'},{l:'Vendre',cls:'pri',f:()=>{e.cash+=net;if(e.type==='pp')e.y.gains+=g;else e.y.rdt+=g;e.parts=e.parts.filter(x=>x!==p);const{cost,lvl,dir,boost,ytd,exp,...m}=p;S.market.push(m);log(e.id,'Cession de '+p.n,net);done()}}]})},
+ manage(d){const e=E(d.e),p=e.parts.find(x=>x.id===d.v);if(!p)return;const ex=Math.round(p.val*.25),mo=Math.round(p.val*.05),re=()=>{save();render();A.manage(d)};
+  modal({title:'Gérer · '+esc(p.n),body:`<p>Détenue par <b>${esc(e.name)}</b> · niveau ${p.lvl||1} sur 5 · valeur <span class="num">${fmt(p.val)}</span> · rendement <span class="num">${pct(p.pr+(p.boost||0)+DIRS[p.dir||0].b)}</span></p>
+  <h3>Direction</h3>${DIRS.map((D,i)=>`<button class="choice" data-k="dir" data-i="${i}" style="${i===(p.dir||0)?'border-color:var(--pine);box-shadow:inset 3px 0 0 var(--pine)':''}"><b>${D.n}</b>${D.c?` <span class="num">· ${fmt(D.c)} par an</span>`:''}<small>${D.d}</small></button>`).join('')}
+  <h3 style="margin-top:14px">Développement</h3>
+  ${p.exp?`<p class="note">Agrandissement en cours : encore ${p.exp.left} semaines.</p>`:(p.lvl||1)>=5?'<p class="mute">Taille maximale atteinte.</p>':`<button class="choice" data-k="exp"><b>Agrandir : nouveau site ou nouvelle ligne</b> <span class="num">· ${fmt(ex)}</span><small>26 semaines de travaux, puis valeur et bénéfices augmentés de 35 %.</small></button>`}
+  ${(p.boost||0)>=.04?'<p class="mute">Outil entièrement modernisé.</p>':`<button class="choice" data-k="mod"><b>Moderniser l'outil et le marketing</b> <span class="num">· ${fmt(mo)}</span><small>Rendement augmenté d'un point, immédiatement. Quatre fois au maximum.</small></button>`}
+  <p class="mute" style="margin-top:10px">Ces investissements sont payés par ${esc(e.name)} (compte à vue : ${fmt(e.cash)}).</p><p id="mgErr" class="dn"></p>`,
+  btns:[{l:'Revendre l\'entreprise',cls:'danger',f:()=>{A.sellPart(d);return false}},{l:'Fermer',cls:'pri'}],
+  after:()=>$$('#dlg .choice').forEach(b=>b.onclick=()=>{const k=b.dataset.k;if(k==='dir'){p.dir=+b.dataset.i;return re()}const c=k==='exp'?ex:mo;if(e.cash<c&&S.staff.ges)pull(e,c-e.cash+1);if(e.cash<c){$('#mgErr').textContent=`Il manque ${fmt(c-e.cash)} sur le compte à vue de ${e.name}.`;return}
+   e.cash-=c;p.cost+=c;if(k==='exp'){p.exp={left:26};log(e.id,'Agrandissement lancé : '+p.n,-c)}else{p.boost=(p.boost||0)+.01;log(e.id,'Modernisation : '+p.n,-c)}re()})})},
+ staff(d){const x=STAFF.find(s=>s.id===d.v);if(S.staff[x.id]){delete S.staff[x.id];log('me','Départ : '+x.n,0)}else{S.staff[x.id]=1;log('me','Engagement : '+x.n+' ('+fmt(x.c)+' par an)',0)}done()},
+ sweep(d){S.sweep=+d.v;done()},
+ accounts(d){const c=E(d.v),a=c.accounts||[];if(!a.length)return modal({title:'Comptes annuels · '+esc(c.name),body:'<p>Les premiers comptes seront établis à la clôture de l\'exercice en cours.</p>',btns:[{l:'Fermer',cls:'pri'}]});
+  const X=a[0],Y=a[1],row=(l,f,b)=>`<tr><td>${b?'<b>'+l+'</b>':l}</td><td class="r num">${b?'<b>':''}${fmt(f(X))}${b?'</b>':''}</td><td class="r num mute">${Y?fmt(f(Y)):''}</td></tr>`,sec=t=>`<tr><th colspan="3" style="padding-top:14px">${t}</th></tr>`,ta=z=>z.a.immo+z.a.fin+z.a.stock+z.a.pf+z.a.tres;
+  modal({title:'Comptes annuels · '+esc(c.name),body:`<div class="tw"><table><thead><tr><th></th><th class="r">${X.yr}</th><th class="r">${Y?Y.yr:''}</th></tr></thead><tbody>${sec('Bilan · actif')}${row('Immeubles, nets d\'amortissements',z=>z.a.immo)}${row('Participations et filiales',z=>z.a.fin)}${row('Projets immobiliers en cours',z=>z.a.stock)}${row('Portefeuille de titres, au prix d\'achat',z=>z.a.pf)}${row('Trésorerie, épargne et termes',z=>z.a.tres)}${row('Total de l\'actif',ta,1)}
+  ${sec('Bilan · passif')}${row('Capital',z=>z.cap)}${row('Réserves',z=>z.resv)}${row('Résultat de l\'exercice',z=>z.res)}${row('Total du passif',z=>z.cap+z.resv+z.res,1)}
+  ${sec('Compte de résultats')}${row('Produits (loyers, intérêts, plus-values)',z=>z.cr.inc)}${row('Dividendes exonérés (RDT)',z=>z.cr.rdt)}${row('Charges',z=>-z.cr.exp)}${row('Amortissements',z=>-z.cr.dep)}${row('Pertes sur participations',z=>-z.cr.nd)}${row('Impôts',z=>-z.cr.tax)}${row('Résultat de l\'exercice',z=>z.res,1)}</tbody></table></div><p class="mute" style="margin:10px 0 0">Bilan en valeurs comptables : les plus-values latentes n'y figurent pas.</p>`,btns:[{l:'Fermer',cls:'pri'}]})},
+ buyLand(d){const e=cur(),l=S.lands.find(x=>x.id===d.v);if(!l)return;if(e.type==='holding')return toast('Une holding ne fait pas de promotion immobilière. Agissez en nom propre ou via une société immobilière.');const dr=Math.round(l.price*(l.reg==='F'?.12:.125)),not=Math.round(l.price*.01+2500),tot=l.price+dr+not;
+  modal({title:'Terrain à '+l.city,body:`<p>Acheteur : <b>${esc(e.name)}</b> · ${l.n}</p><div class="prev">${dl([['Prix du terrain',fmt(l.price)],['Droits d\'enregistrement',fmt(dr)],['Notaire',fmt(not)],['Total à payer',fmt(tot),1],['Construction à prévoir ensuite',fmt(l.build)]])}</div>`,btns:[{l:'Annuler'},{l:'Signer l\'acte',cls:'pri',f:()=>{if(!need(e,tot))return false;e.cash-=tot;e.projs.push({...l,st:'terrain',left:0,sold:0,cost:tot,idx:S.immo});S.lands=S.lands.filter(x=>x!==l);S.tab.immo='proj';log(e.id,'Achat d\'un terrain à '+l.city,-tot);done()}}]})},
+ build(d){const e=cur(),p=e.projs.find(x=>x.id===d.v),w=Math.round(p.weeks*(S.staff.reg?.85:1));modal({title:'Construire · '+esc(p.n),body:`<div class="prev">${dl([['Coût de construction, payé à la commande',fmt(p.build)],['Durée du chantier',w+' semaines'],['Valeur de vente estimée',fmt(p.units*curUnit(p))]])}</div>`,btns:[{l:'Annuler'},{l:'Lancer le chantier',cls:'pri',f:()=>{if(!need(e,p.build))return false;e.cash-=p.build;p.cost+=p.build;p.st='chantier';p.left=w;log(e.id,`Chantier lancé : ${p.n} à ${p.city}`,-p.build);done()}}]})},
+ projSell(d){const e=cur(),p=e.projs.find(x=>x.id===d.v);p.st='vente';log(e.id,`Mise en vente : ${p.n} à ${p.city}`,0);done()},
+ projKeep(d){const e=cur(),p=e.projs.find(x=>x.id===d.v),rem=p.units-p.sold,val=rem*curUnit(p)*.95,rent=Math.round(val*.045/12/10)*10;
+  modal({title:'Garder en location · '+esc(p.n),body:`<div class="prev">${dl([['Logements conservés',rem],['Valeur de l\'immeuble',fmt(val)],['Loyers mensuels attendus',fmt(rent)]])}</div><p class="mute">L'immeuble rejoint les biens de ${esc(e.name)}.</p>`,btns:[{l:'Annuler'},{l:'Mettre en location',cls:'pri',f:()=>{e.props.push({id:p.id,t:`Résidence neuve (${rem} logements)`,city:p.city,reg:p.reg,com:false,cost:p.cost,val,rentM:rent,fullRent:rent,needs:false,renoCost:0,renoW:0,reno:null,occ:true,vac:0,home:false,w:S.w,dep:0});e.projs=e.projs.filter(x=>x!==p);S.tab.immo='mine';log(e.id,`Mise en location : ${p.n} à ${p.city}`,0);done()}}]})},
  lvl(d){S.life.lvl=+d.v;done()},
  item(d){const it=ITEMS[+d.v],m=me();if(!need(m,it.p))return;m.cash-=it.p;S.life.items.push({...it,val:it.p*.9});adj('bon',4);log('me','Achat : '+it.n,-it.p);done()},
  sellItem(d){const it=S.life.items[+d.v],m=me();m.cash+=it.val*.92;S.life.items.splice(+d.v,1);log('me','Revente : '+it.n,it.val*.92);done()},
- trip(d){const t=TRIPS[+d.v],m=me();if(!need(m,t.p))return;m.cash-=t.p;adj('bon',t.b);log('me',t.n,-t.p);done()},
- don(d){const a=+d.v,m=me(),tot=a*1.033;if(!need(m,tot))return;m.cash-=tot;adj('ent',a>1e5?10:5);adj('bon',a>1e5?4:2);adj('dis',-2);log('me','Donation à un proche (droits 3,3 % inclus)',-tot);done()},
- fond(){const m=me();if(!need(m,5e6))return;m.cash-=5e6;S.flags.fond=1;adj('bon',8);adj('ent',6);log('me','Dotation de votre fondation d\'utilité publique',-5e6);news('Une nouvelle fondation d\'utilité publique voit le jour.');done()},
+ trip(d){const t=TRIPS[+d.v],m=me();if(!need(m,t.p))return;m.cash-=t.p;flow(m,'Dons et loisirs',-t.p);adj('bon',t.b);log('me',t.n,-t.p);done()},
+ don(d){const a=+d.v,m=me(),tot=a*1.033;if(!need(m,tot))return;m.cash-=tot;flow(m,'Dons et loisirs',-tot);adj('ent',a>1e5?10:5);adj('bon',a>1e5?4:2);adj('dis',-2);log('me','Donation à un proche (droits 3,3 % inclus)',-tot);done()},
+ fond(){const m=me();if(!need(m,5e6))return;m.cash-=5e6;flow(m,'Dons et loisirs',-5e6);S.flags.fond=1;adj('bon',8);adj('ent',6);log('me','Dotation de votre fondation d\'utilité publique',-5e6);news('Une nouvelle fondation d\'utilité publique voit le jour.');done()},
  reset(){modal({title:'Nouvelle partie',body:'<p>La partie en cours sera effacée et vous repartirez avec 140 000 000 €.</p>',btns:[{l:'Annuler'},{l:'Effacer et recommencer',cls:'pri',f:()=>{queue=[];newGame();done()}}]})}};
 document.addEventListener('click',ev=>{const b=ev.target.closest('[data-act]');if(!b||b.disabled)return;const f=A[b.dataset.act];if(f)f(b.dataset)});
 document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&$('#ov').classList.contains('on')&&!S.evt&&$('#dlg .btns').children.length)closeModal()});
