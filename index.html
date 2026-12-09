@@ -44,6 +44,7 @@ button{font:inherit;color:inherit;cursor:pointer}:focus-visible{outline:2px soli
   <div class="kpi"><small>Semaine du</small><b id="kDate">4 janvier 2027</b></div>
   <div class="kpi"><small>Patrimoine net</small><b id="kNw">140 000 000 €</b></div>
   <div class="kpi"><small id="kCashL">Compte à vue · Moi</small><b id="kCash">140 000 000 €</b></div>
+  <div class="kpi" title="Compte à vue et comptes d'épargne, hors comptes à terme"><small id="kDispL">Disponible avec l'épargne</small><b id="kDisp">140 000 000 €</b></div>
   <div class="sp"></div>
   <button class="btn" data-act="skip4" title="Avance jusqu'à 4 semaines, s'arrête au premier événement">+4 semaines</button>
   <button class="btn pri" data-act="next">Semaine suivante ▸</button>
@@ -420,7 +421,7 @@ function done(){checkGoals();save();render();pump()}
 /* ---------- Rendu ---------- */
 const NAV=[['dash','Tableau de bord'],['bank','Banques'],['bourse','Bourse'],['immo','Immobilier'],['soc','Sociétés'],['groupe','Groupe'],['office','Family office'],['vie','Vie privée'],['fisc','Fiscalité'],['budget','Recettes et dépenses'],['journal','Journal']];
 function render(){const e=cur();$('#kDate').textContent=dstr(S.w);$('#kNw').textContent=fmt(netWorth());$('#kCashL').textContent='Compte à vue · '+e.name;
- const kc=$('#kCash');kc.textContent=fmt(e.cash);kc.className=e.cash<0?'dn':'';
+ $('#kDisp').textContent=fmt(e.cash+Object.values(e.sav).reduce((t,x)=>t+x,0));const kc=$('#kCash');kc.textContent=fmt(e.cash);kc.className=e.cash<0?'dn':'';
  $('#nav').innerHTML=NAV.map(n=>`<button data-act="view" data-v="${n[0]}" class="${S.view===n[0]?'on':''}">${n[1]}</button>`).join('')+'<div class="sep">J\'agis pour</div>'+S.ents.map(x=>`<button class="ent ${x.id===S.cur?'on':''}" data-act="ent" data-v="${x.id}">${esc(x.name)}</button>`).join('');
  $('#main').innerHTML=V[S.view]()}
 const head=(t,p)=>`<div class="head"><h1>${t}</h1>${p?`<p>${p}</p>`:''}</div>`;
